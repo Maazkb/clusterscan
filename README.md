@@ -67,8 +67,23 @@ the same PDF inside a worker container:
     docker compose cp samples/sample.pdf worker:/tmp/sample.pdf
     docker compose exec worker python /tmp/serial.py /tmp/sample.pdf
 
+## Cross-Device Browser Benchmark & Vercel Deployment
+
+ClusterScan also includes a client-side **Cross-Device Benchmark** mode so anyone can benchmark their own laptop, desktop, or phone directly in the browser and compare results on a shared public leaderboard:
+
+- **On-device execution:** Uses PDF.js + Tesseract.js (WebAssembly) with parallel Web Workers on a standardized 10-page deterministic PDF (`app/static/benchmark-sample.pdf`, `doc_id: 356388c20333`).
+- **Environment separation:** Browser WASM results (`execution_env: "browser-wasm"`) are stored and displayed separately from local Docker Native Tesseract results (`execution_env: "docker-native"`).
+- **Honest hardware metadata:** Collects only standard browser-exposed values (device category, OS, browser, architecture when exposed, logical CPU count, and capped browser memory).
+
+### Deploying on Vercel
+
+1. Import this repository in Vercel (`vercel.json` serves `app/static` and routes `/api/leaderboard` to the zero-dependency Node.js function `api/leaderboard.js`).
+2. Connect an **Upstash Redis** database from the Vercel Marketplace (sets `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`; `KV_REST_API_URL` / `KV_REST_API_TOKEN` are also supported).
+3. Deploy. When running locally via Docker Compose without Upstash env vars, `/api/leaderboard` automatically stores submissions in the local Redis container.
+
 ## Limitations
 
-- Redis and the coordinator are single points of failure.
+- Redis and the coordinator are single points of failure in Docker Cluster Mode.
 - A coordinator restart during rendering leaves that job unfinished.
 - English only.
+- Browsers do not expose exact CPU model names or GPU specifications, so public leaderboard hardware fields reflect only what standard browser APIs provide.
