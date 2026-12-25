@@ -1,215 +1,480 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClusterScan</title>
-<style>
-  * { box-sizing:border-box; }
-  body { margin:0; background:#e9edf1; color:#152333; font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums; }
-  header { background:#152333; color:#fff; }
-  .wrap { max-width:1080px; margin:auto; padding:0 24px; }
-  header .wrap { display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; padding-top:24px; padding-bottom:24px; }
-  h1 { margin:0; font-size:34px; letter-spacing:-.02em; line-height:1.1; }
-  header p { margin:4px 0 0; color:#a9bbcc; }
-  h2 { font-size:19px; margin:0 0 4px; }
-  section { margin-top:32px; }
-  .panel { background:#fff; border-radius:6px; padding:20px; }
-  .muted { color:#5c6b7c; margin:0 0 14px; }
-  #drop { border:2px dashed #5d7690; border-radius:6px; padding:14px 18px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
-  #drop.over { border-color:#4be0c0; background:#1f3348; }
-  input[type=file] { max-width:240px; color:#a9bbcc; }
-  button { background:#4be0c0; color:#0d2a26; border:0; border-radius:4px; padding:10px 18px; font:600 15px inherit; font-family:inherit; cursor:pointer; }
-  :focus-visible { outline:3px solid #2f6bff; outline-offset:2px; }
-  #msg { width:100%; color:#a9bbcc; min-height:1.5em; }
-  .top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:flex-end; margin-bottom:16px; }
-  .top .muted { margin:0; }
-  .time { font-size:44px; font-weight:600; line-height:1; }
-  #pages { display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:8px; }
-  .page { aspect-ratio:3/4; border:2px dashed #c3ccd6; border-radius:3px; display:flex; align-items:center; justify-content:center; font-weight:600; color:#7b8999; position:relative; overflow:hidden; }
-  .page.done { border-style:solid; color:#fff; }
-  .page.busy { border-style:solid; color:#152333; }
-  .page.busy::after { content:""; position:absolute; left:0; right:0; height:3px; background:currentColor; animation:scan 1.1s linear infinite alternate; }
-  .page.failed { background:#c62f45; border-color:#c62f45; color:#fff; }
-  @keyframes scan { from { top:4% } to { top:92% } }
-  @media (prefers-reduced-motion:reduce) { .page.busy::after { animation:none; top:50%; } }
-  #workers { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
-  .worker { background:#fff; border-radius:6px; padding:12px 14px; border-left:8px solid; }
-  .worker.dead { background:#fbe7ea; }
-  .worker b { display:block; overflow:hidden; text-overflow:ellipsis; }
-  .scroll { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; }
-  th,td { text-align:left; padding:9px 10px 9px 0; border-bottom:1px solid #dfe4ea; white-space:nowrap; }
-  th { color:#5c6b7c; font-weight:500; }
-  a { color:#1f55d6; }
-  .charts { display:flex; flex-wrap:wrap; gap:20px; }
-  svg { max-width:100%; height:auto; } svg text { fill:#5c6b7c; font-size:12px; }
-  footer { height:40px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClusterScan | Cross-Device OCR Benchmark</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%230E0E0E'/%3E%3Crect x='18' y='18' width='12' height='12' rx='3' fill='%23E0654A'/%3E%3Crect x='34' y='18' width='12' height='12' rx='3' fill='%23FFFFFF'/%3E%3Crect x='18' y='34' width='12' height='12' rx='3' fill='%23FFFFFF'/%3E%3Crect x='34' y='34' width='12' height='12' rx='3' fill='%23FFFFFF' opacity='0.55'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=3">
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <div>
-      <h1>ClusterScan</h1>
-      <p>Many workers reading one scanned PDF at the same time</p>
-    </div>
-    <div id="drop">
-      <input type="file" id="file" accept="application/pdf" aria-label="Choose a PDF">
-      <button id="go">Read this PDF</button>
-      <div id="msg" role="status">Or drop a PDF here.</div>
-    </div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-circle" aria-hidden="true">
+          <i data-lucide="scan-text" class="icon-lg"></i>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ClusterScan</span>
+          <span class="brand-sub">OCR Benchmark</span>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Execution mode">
+        <button class="mode-tab active" id="tab-browser" role="tab" aria-selected="true" data-mode="browser" type="button">
+          <i data-lucide="cpu" class="icon"></i>
+          <span>Cross-Device</span>
+        </button>
+        <button class="mode-tab" id="tab-docker" role="tab" aria-selected="false" data-mode="docker" type="button">
+          <span class="status-dot" id="docker-dot" aria-hidden="true"></span>
+          <span>Docker Cluster</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="device-chip" id="top-hw-pill" title="Hardware detected from browser APIs">
+          <i data-lucide="monitor" class="icon"></i>
+          <span id="top-hw-text">Detecting device...</span>
+        </div>
+        <div class="popover-anchor">
+          <button
+            class="icon-btn"
+            id="btn-docker-help"
+            type="button"
+            aria-label="Docker Cluster setup instructions"
+            aria-expanded="false"
+            aria-controls="docker-help-popover"
+            data-tooltip="Docker setup"
+          >
+            <i data-lucide="terminal" class="icon"></i>
+          </button>
+          <div class="popover-panel" id="docker-help-popover" role="dialog" aria-label="Docker Cluster Mode instructions" hidden>
+            <div class="popover-head">
+              <strong>Docker Cluster Mode</strong>
+              <button class="icon-btn icon-btn-sm" id="btn-close-docker-help" type="button" aria-label="Close instructions">
+                <i data-lucide="x" class="icon"></i>
+              </button>
+            </div>
+            <p class="notice-copy">
+              The distributed engine runs FastAPI, PyMuPDF, Redis and native Tesseract containers locally:
+            </p>
+            <div class="popover-cmds">
+              <span class="code-pill">docker compose build</span>
+              <span class="code-pill">docker compose up -d</span>
+            </div>
+            <p class="notice-copy">
+              Scale workers with <span class="code-pill">WORKERS=8</span>, then open <span class="code-pill">http://localhost:8000</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-stage">
+      <!-- TAB 1: CROSS-DEVICE BROWSER BENCHMARK -->
+      <section class="view active" id="view-browser" role="tabpanel" aria-labelledby="tab-browser">
+        <div class="bento-grid browser-grid">
+          <!-- Row 1, Left (7 cols): Run Card -->
+          <article class="card span-7 card-compact">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="gauge" class="icon-lg"></i>
+                </span>
+                <h1 class="card-title">Browser OCR Benchmark</h1>
+              </div>
+              <span class="chip chip-accent">Browser WASM, 10 pages</span>
+            </div>
+
+            <div class="run-hero">
+              <div class="timer-block">
+                <span class="timer-label">Elapsed time</span>
+                <div class="timer-display" id="bench-timer">0.00 s</div>
+              </div>
+
+              <div class="run-controls">
+                <div class="picker-wrap">
+                  <span class="picker-label">Web Workers</span>
+                  <div class="seg-group" id="worker-seg" role="radiogroup" aria-label="Web Worker count"></div>
+                </div>
+                <button class="btn btn-primary" id="btn-run-bench" type="button">
+                  <i data-lucide="play" class="icon"></i>
+                  <span id="btn-run-label">Run Benchmark</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="status-row">
+              <div class="stage-text" id="bench-stage" aria-live="polite">
+                Runs PDF.js and Tesseract.js locally on your CPU.
+              </div>
+              <span class="progress-pct" id="bench-pct">0%</span>
+            </div>
+
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bench-progress-track">
+              <div class="progress-fill" id="bench-progress"></div>
+            </div>
+
+            <div class="page-matrix page-matrix-10" id="bench-matrix" aria-label="10-page OCR progress grid"></div>
+          </article>
+
+          <!-- Row 1, Right (5 cols): Device & Latest Result -->
+          <article class="card span-5 card-compact">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="laptop" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Device and Latest Result</h2>
+              </div>
+              <span class="chip mono-id" id="bench-doc-badge">356388c20333</span>
+            </div>
+
+            <div class="kpi-grid kpi-grid-4">
+              <div class="kpi-tile">
+                <span class="kpi-label">Total time</span>
+                <span class="kpi-val" id="res-total">--</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Throughput</span>
+                <span class="kpi-val" id="res-pps">--</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Render / OCR</span>
+                <span class="kpi-val" id="res-split">--</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Markers</span>
+                <span class="kpi-val" id="res-markers">--</span>
+              </div>
+            </div>
+
+            <div class="speedup-banner" id="speedup-banner" hidden>
+              <span id="speedup-label">Measured speedup</span>
+              <span id="speedup-val"></span>
+            </div>
+
+            <div class="spec-grid" aria-label="Detected browser hardware">
+              <div class="spec-item"><span class="spec-k">Category</span><span class="spec-v" id="hw-cat">--</span></div>
+              <div class="spec-item"><span class="spec-k">OS</span><span class="spec-v" id="hw-os">--</span></div>
+              <div class="spec-item"><span class="spec-k">Browser</span><span class="spec-v" id="hw-browser">--</span></div>
+              <div class="spec-item"><span class="spec-k">Architecture</span><span class="spec-v" id="hw-arch">--</span></div>
+              <div class="spec-item"><span class="spec-k">Logical cores</span><span class="spec-v" id="hw-cores">--</span></div>
+              <div class="spec-item"><span class="spec-k">Memory</span><span class="spec-v" id="hw-mem">--</span></div>
+            </div>
+
+            <div class="submit-block">
+              <div class="submit-row">
+                <input
+                  type="text"
+                  class="input"
+                  id="device-label"
+                  maxlength="48"
+                  placeholder="Optional device label (e.g. ThinkPad i7)"
+                  aria-label="Optional device label"
+                >
+                <button class="btn btn-dark" id="btn-submit-lb" type="button" disabled>
+                  <i data-lucide="upload" class="icon"></i>
+                  <span>Submit</span>
+                </button>
+              </div>
+              <div class="submit-msg" id="submit-msg" role="status" aria-live="polite">
+                Run a benchmark to submit your result.
+              </div>
+            </div>
+          </article>
+
+          <!-- Row 2, Left (8 cols): Leaderboard -->
+          <article class="card span-8 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="trophy" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Public Leaderboard</h2>
+              </div>
+              <div class="card-actions">
+                <div class="filter-pills" id="lb-filters" role="group" aria-label="Filter by device category">
+                  <button class="pill active" data-cat="" type="button">All</button>
+                  <button class="pill" data-cat="Desktop" type="button">Desktop</button>
+                  <button class="pill" data-cat="Mobile" type="button">Mobile</button>
+                  <button class="pill" data-cat="Tablet" type="button">Tablet</button>
+                </div>
+                <span class="chip" id="lb-summary-badge">Loading...</span>
+                <button class="icon-btn" id="btn-refresh-lb" type="button" aria-label="Refresh leaderboard" data-tooltip="Refresh leaderboard">
+                  <i data-lucide="refresh-cw" class="icon"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap lb-table-wrap scroll-area">
+              <table class="lb-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Device</th>
+                    <th>Specs</th>
+                    <th>Workers</th>
+                    <th>Time</th>
+                    <th>Throughput</th>
+                  </tr>
+                </thead>
+                <tbody id="lb-tbody">
+                  <tr class="empty-row"><td colspan="6" data-label=""><div class="empty-state">Loading leaderboard...</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="footnote">
+              Browser WASM results only. Hardware specs come strictly from standard browser APIs.
+            </div>
+          </article>
+
+          <!-- Row 2, Right (4 cols): Throughput Comparison -->
+          <article class="card span-4 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="bar-chart-2" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Throughput Comparison</h2>
+              </div>
+              <span class="chip">pages/sec</span>
+            </div>
+
+            <div class="bar-list scroll-area" id="compare-bars">
+              <div class="empty-state">Run a benchmark to compare throughput across devices.</div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: DOCKER CLUSTER MODE -->
+      <section class="view" id="view-docker" role="tabpanel" aria-labelledby="tab-docker">
+        <div class="bento-grid docker-grid" id="docker-online-ui">
+          <!-- Row 1, Left (8 cols): Upload & Live Job -->
+          <article class="card span-8 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="server" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Upload and Live Job</h2>
+              </div>
+              <span class="chip chip-success">Docker Native</span>
+            </div>
+
+            <div class="dropzone" id="docker-drop" tabindex="0" role="button" aria-label="Drop a PDF file or browse">
+              <input type="file" id="docker-file" class="sr-only-file" accept="application/pdf">
+              <div class="dropzone-left">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="file-up" class="icon"></i>
+                </span>
+                <div class="dropzone-info">
+                  <span class="dropzone-title" id="dropzone-title">Drop a scanned PDF here</span>
+                  <span class="dropzone-sub" id="docker-msg" aria-live="polite">Distributed across Redis and Tesseract workers.</span>
+                </div>
+              </div>
+
+              <div class="dropzone-actions">
+                <div class="file-selected" id="file-selected" hidden>
+                  <span class="file-name" id="file-name"></span>
+                  <span class="file-size" id="file-size"></span>
+                  <button class="icon-btn" id="btn-remove-file" type="button" aria-label="Remove selected file" data-tooltip="Remove file">
+                    <i data-lucide="x" class="icon"></i>
+                  </button>
+                </div>
+                <button class="btn btn-outline" id="btn-browse-pdf" type="button">
+                  <i data-lucide="folder-open" class="icon"></i>
+                  <span>Browse</span>
+                </button>
+                <button class="btn btn-primary" id="docker-go" type="button" disabled>
+                  <i data-lucide="play" class="icon"></i>
+                  <span>Read PDF</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="status-row">
+              <div class="job-meta">
+                <strong id="docker-job-title">No document yet</strong>
+                <span class="stage-text" id="docker-job-sub" aria-live="polite">Select a PDF to process pages in parallel.</span>
+              </div>
+              <div class="timer-display compact" id="docker-job-time"></div>
+            </div>
+
+            <div class="page-matrix docker-matrix scroll-area" id="docker-pages" aria-label="Docker job page tiles"></div>
+          </article>
+
+          <!-- Row 1, Right (4 cols): Worker Pool -->
+          <article class="card span-4 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="boxes" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Worker Pool</h2>
+              </div>
+              <span class="chip" id="docker-queued">0 queued</span>
+            </div>
+
+            <div class="worker-grid scroll-area" id="docker-workers">
+              <div class="empty-state">Checking Docker workers...</div>
+            </div>
+          </article>
+
+          <!-- Row 2, Left (4 cols): Recent Jobs -->
+          <article class="card span-4 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="list" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Recent Jobs</h2>
+              </div>
+              <span class="chip">Ordered text</span>
+            </div>
+
+            <div class="table-wrap lb-table-wrap scroll-area">
+              <table class="lb-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Pages</th>
+                    <th>Workers</th>
+                    <th>Time</th>
+                    <th>Re-queued</th>
+                    <th>Text</th>
+                  </tr>
+                </thead>
+                <tbody id="docker-jobs">
+                  <tr class="empty-row"><td colspan="6" data-label=""><div class="empty-state">No jobs yet.</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- Row 2, Middle (4 cols): Scaling Chart -->
+          <article class="card span-4 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="activity" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Scaling Chart</h2>
+              </div>
+              <span class="chip" id="docker-bench-doc">Median scaling</span>
+            </div>
+
+            <div class="charts-stack" id="docker-charts"></div>
+            <div class="table-wrap scroll-area" id="docker-bench-table"></div>
+          </article>
+
+          <!-- Row 2, Right (4 cols): Reference Docker Results -->
+          <article class="card span-4 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="bar-chart-3" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Reference Docker Results</h2>
+              </div>
+              <span class="chip chip-success">40p, 8-core</span>
+            </div>
+
+            <div class="table-wrap scroll-area">
+              <table class="compact-table">
+                <thead>
+                  <tr>
+                    <th>Workers</th>
+                    <th>Median</th>
+                    <th>Throughput</th>
+                    <th>Speedup</th>
+                    <th>Efficiency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>1w</td><td>42.84 s</td><td>0.93 p/s</td><td>1.00x</td><td>100%</td></tr>
+                  <tr><td>2w</td><td>21.92 s</td><td>1.83 p/s</td><td>1.95x</td><td>98%</td></tr>
+                  <tr><td>4w</td><td>12.46 s</td><td>3.21 p/s</td><td>3.44x</td><td>86%</td></tr>
+                  <tr><td>8w</td><td>8.59 s</td><td>4.66 p/s</td><td>4.99x</td><td>62%</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="footnote">
+              Native C++ Tesseract IEEE paper baseline, kept separate from Browser WASM.
+            </div>
+          </article>
+        </div>
+
+        <!-- Docker Offline Notice (Vercel / serverless) -->
+        <div class="bento-grid docker-offline-grid" id="docker-offline-ui" hidden>
+          <article class="card span-7">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="container" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Docker Cluster Mode</h2>
+              </div>
+              <span class="chip">Local only</span>
+            </div>
+            <p class="notice-copy">
+              The Docker cluster runs FastAPI, PyMuPDF, Redis and native Tesseract containers on your machine. Click the terminal button in the header for setup commands, or run:
+            </p>
+            <p class="notice-copy">
+              <span class="code-pill">docker compose build</span>
+              <span class="code-pill">docker compose up -d</span>
+            </p>
+            <p class="notice-copy">
+              Then open <span class="code-pill">http://localhost:8000</span>. Use the Cross-Device tab to benchmark directly in this browser.
+            </p>
+          </article>
+
+          <article class="card span-5">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="bar-chart-3" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Reference Docker Results</h2>
+              </div>
+              <span class="chip chip-success">40 pages, 8-core laptop</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Workers</th>
+                    <th>Median</th>
+                    <th>Throughput</th>
+                    <th>Speedup</th>
+                    <th>Efficiency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>1w</td><td>42.84 s</td><td>0.93 p/s</td><td>1.00x</td><td>100%</td></tr>
+                  <tr><td>2w</td><td>21.92 s</td><td>1.83 p/s</td><td>1.95x</td><td>98%</td></tr>
+                  <tr><td>4w</td><td>12.46 s</td><td>3.21 p/s</td><td>3.44x</td><td>86%</td></tr>
+                  <tr><td>8w</td><td>8.59 s</td><td>4.66 p/s</td><td>4.99x</td><td>62%</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="footnote">
+              Native C++ Tesseract results from the IEEE paper, kept separate from Browser WASM runs.
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
   </div>
-</header>
 
-<main class="wrap">
-  <section class="panel">
-    <div class="top">
-      <div><h2 id="title">No document yet</h2><p class="muted" id="sub">Upload a scanned PDF to watch its pages get read.</p></div>
-      <div class="time" id="time"></div>
-    </div>
-    <div id="pages"></div>
-  </section>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <section>
-    <h2>Workers</h2>
-    <p class="muted" id="queued">Each page takes the colour of the worker that read it.</p>
-    <div id="workers"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Recent jobs</h2>
-    <div class="scroll"><table><thead><tr><th>Document</th><th>Pages</th><th>Workers</th><th>Seconds</th><th>Re-queued</th><th>Text</th></tr></thead>
-    <tbody id="jobs"></tbody></table></div>
-  </section>
-
-  <section class="panel">
-    <h2>Serial vs parallel</h2>
-    <p class="muted" id="benchdoc"></p>
-    <div class="charts" id="charts"></div>
-    <div class="scroll" id="bench"></div>
-  </section>
-  <footer></footer>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const COLORS = ["#1f6feb","#d1570f","#0f8a70","#8b46c9","#b8325f","#6a7d12","#0b7fa8","#8a5a2b"];
-const seen = [];
-function colour(id) {
-  if (!seen.includes(id)) seen.push(id);
-  return COLORS[seen.indexOf(id) % COLORS.length];
-}
-
-async function upload(f) {
-  if (!f) { $("msg").textContent = "Choose a PDF first."; return; }
-  $("msg").textContent = "Uploading " + f.name;
-  try {
-    const res = await fetch("/api/jobs?name=" + encodeURIComponent(f.name), {method:"POST", body:f});
-    $("msg").textContent = res.ok ? "Reading " + f.name : (await res.json()).detail;
-  } catch (e) { $("msg").textContent = "Upload failed. Check that the coordinator is running."; }
-}
-$("go").onclick = () => upload($("file").files[0]);
-const drop = $("drop");
-drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
-drop.ondragleave = () => drop.classList.remove("over");
-drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files[0]); };
-
-function pageMap(job, workers) {
-  const done = new Map(job.pages.map(p => [p.page, p]));
-  const busy = new Map(workers.filter(w => w.alive && w.state === "busy" && w.job === job.id)
-                              .map(w => [Number(w.page), w.id]));
-  // Tiles are updated in place so the scan animation is not restarted on every poll.
-  const box = $("pages");
-  if (box.dataset.job !== job.id) { box.dataset.job = job.id; box.innerHTML = ""; }
-  while (box.children.length < job.total) box.appendChild(document.createElement("div"));
-  for (let n = 1; n <= job.total; n++) {
-    const el = box.children[n-1], p = done.get(n);
-    let cls = "page", style = "", tip = `Page ${n}: waiting`;
-    if (p && p.error) { cls += " failed"; tip = `Page ${n}: failed`; }
-    else if (p) {
-      cls += " done"; style = `background:${colour(p.worker)};border-color:${colour(p.worker)}`;
-      tip = `Page ${n}: read by ${p.worker} in ${p.seconds}s`;
-    } else if (busy.has(n)) {
-      cls += " busy"; style = `border-color:${colour(busy.get(n))}`; tip = `Page ${n}: being read by ${busy.get(n)}`;
-    }
-    if (el.className !== cls) el.className = cls;
-    if (el.getAttribute("style") !== style) el.setAttribute("style", style);
-    el.title = tip; el.textContent = n;
-  }
-  if (job.status === "done" && $("msg").textContent === "Reading " + job.name) $("msg").textContent = "Done. Drop another PDF here.";
-  $("title").textContent = job.name;
-  $("sub").textContent = job.status === "failed" ? "Could not read this PDF: " + job.error
-    : `${job.done} of ${job.total} pages read` + (job.requeued ? `, ${job.requeued} recovered from a lost worker` : "");
-  $("time").textContent = job.seconds.toFixed(1) + " s";
-}
-
-function chart(title, ns, series) {
-  const W = 480, H = 250, L = 40, B = 30, T = 30;
-  const max = Math.max(1, ...series.flatMap(s => s.values)) * 1.1;
-  const x = i => L + i * (W - L - 16) / Math.max(1, ns.length - 1);
-  const y = v => H - B - v / max * (H - B - T);
-  let out = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><text x="0" y="14">${title}</text>`;
-  for (let i = 0; i <= 4; i++) {
-    const v = max * i / 4;
-    out += `<line x1="${L}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#dfe4ea"/><text x="4" y="${y(v)+4}">${v.toFixed(1)}</text>`;
-  }
-  ns.forEach((n, i) => out += `<text x="${x(i)-8}" y="${H-8}">${n}w</text>`);
-  series.forEach((s, k) => {
-    out += `<polyline fill="none" stroke="${s.color}" stroke-width="2.5" points="${s.values.map((v,i) => x(i)+","+y(v))}"/>`;
-    s.values.forEach((v, i) => out += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${s.color}"/>`);
-    out += `<text x="${130 + 100*k}" y="14" style="fill:${s.color}">${s.name}</text>`;
-  });
-  return out + "</svg>";
-}
-
-function benchmarks(jobs) {
-  // Compare runs of the same document; recovered or failed runs would skew timings.
-  const clean = jobs.filter(j => j.status === "done" && !j.requeued && j.workers > 0);
-  const base = clean.find(j => j.workers === 1);
-  const best = {};
-  clean.filter(j => base && j.doc === base.doc).forEach(j => {
-    if (!best[j.workers] || j.seconds < best[j.workers]) best[j.workers] = j.seconds;
-  });
-  const ns = Object.keys(best).map(Number).sort((a,b) => a-b);
-  if (ns.length < 2) {
-    $("benchdoc").textContent = "Run the same PDF with 1 worker, then with more workers, to see the speedup.";
-    $("charts").innerHTML = ""; $("bench").innerHTML = ""; return;
-  }
-  const S = ns.map(n => best[1] / best[n]);
-  // Karp-Flatt serial fraction, averaged over the multi-worker runs.
-  const fs = ns.map((n,i) => n > 1 ? (1/S[i] - 1/n) / (1 - 1/n) : null).filter(v => v !== null);
-  const f = Math.min(1, Math.max(0, fs.reduce((a,b) => a+b, 0) / fs.length));
-  $("benchdoc").textContent = `${base.name}: estimated serial fraction ${(f*100).toFixed(1)}%`;
-  $("charts").innerHTML =
-    chart("Speedup", ns, [
-      {name:"Measured", color:"#1f6feb", values:S},
-      {name:"Amdahl fit", color:"#d1570f", values:ns.map(n => 1/(f + (1-f)/n))},
-      {name:"Ideal", color:"#8b98a8", values:ns}]) +
-    chart("Efficiency", ns, [{name:"Speedup / N", color:"#0f8a70", values:ns.map((n,i) => S[i]/n)}]);
-  $("bench").innerHTML = "<table><tr><th>Workers</th><th>Seconds</th><th>Speedup</th><th>Efficiency</th></tr>" +
-    ns.map((n,i) => `<tr><td>${n}</td><td>${best[n].toFixed(2)}</td><td>${S[i].toFixed(2)}</td><td>${(S[i]/n*100).toFixed(0)}%</td></tr>`).join("") + "</table>";
-}
-
-async function refresh() {
-  try {
-    const s = await (await fetch("/api/status")).json();
-    s.workers.forEach(w => colour(w.id));
-    $("queued").textContent = `${s.queued} pages waiting. Each page takes the colour of the worker that read it.`;
-    $("workers").innerHTML = s.workers.map(w => {
-      const text = !w.alive ? "Stopped responding" : w.state === "busy" ? "Reading page " + esc(w.page) : "Idle";
-      return `<div class="worker ${w.alive ? "" : "dead"}" style="border-left-color:${colour(w.id)}"><b>${esc(w.id)}</b>${text}<div class="muted" style="margin:0">${w.pages_done || 0} pages read</div></div>`;
-    }).join("") || "<div>No workers connected. Start them with docker compose up -d.</div>";
-    if (s.jobs.length) pageMap(await (await fetch("/api/jobs/" + s.jobs[0].id)).json(), s.workers);
-    $("jobs").innerHTML = s.jobs.slice(0, 10).map(j =>
-      `<tr><td>${esc(j.name)}</td><td>${j.done}/${j.total}${j.status === "failed" ? " failed" : ""}</td>
-       <td>${j.workers}</td><td>${j.seconds.toFixed(2)}</td><td>${j.requeued}</td>
-       <td>${j.status === "done" ? `<a href="/api/jobs/${j.id}/text" target="_blank">Open</a>` : ""}</td></tr>`).join("");
-    benchmarks(s.jobs);
-  } catch (e) { $("msg").textContent = "Coordinator unreachable. Retrying."; }
-  setTimeout(refresh, 700);
-}
-refresh();
-</script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
+  <script src="/app.js?v=3" defer></script>
 </body>
 </html>

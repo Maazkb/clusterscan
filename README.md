@@ -1,74 +1,203 @@
 # ClusterScan
 
-A parallel and distributed PDF to OCR engine (PDC course project, BNU).
+A parallel and distributed PDF-to-OCR engine and cross-device benchmarking platform built for Parallel and Distributed Computing (PDC) at Beaconhouse National University.
 
-## Run it
+ClusterScan provides **two distinct, non-mixed execution modes** in one interface:
 
-You need Docker Desktop (with Compose v2). From this folder:
+1. **Cross-Device Browser Benchmark (`browser-wasm`):** Runs PDF.js and Tesseract.js (WebAssembly) directly on a visitor's desktop, laptop, tablet, or smartphone using parallel Web Workers, collects honest browser-exposed hardware metadata, and publishes verified runs to a shared public leaderboard.
+2. **Docker Cluster Mode (`docker-native`):** The original distributed engine using FastAPI, PyMuPDF, Redis, and containerized native Tesseract workers with dynamic load balancing, heartbeat lease recovery, and ordered text reassembly.
 
-    docker compose build
-    docker compose up -d
+---
 
-Open http://localhost:8000. Upload a scanned PDF and watch the workers.
+## Quick Start
 
-Choose the number of workers (default 4):
+### 1. Run Locally with Docker (Both Modes)
 
-    WORKERS=8 docker compose up -d                  # Linux, macOS, WSL
-    $env:WORKERS=8; docker compose up -d            # Windows PowerShell
+Requires Docker Desktop (with Compose v2). From the repository root:
 
-Stop everything with `docker compose down`.
+```bash
+docker compose build
+docker compose up -d
+```
 
-## Benchmark (1, 2, 4, 8 workers)
+Open **http://localhost:8000**.
 
-On the host, with the stack running and Python 3 installed:
+Choose the number of native OCR workers (default `4`):
 
-    pip install pymupdf matplotlib
-    python scripts/make_sample.py 40
-    python scripts/benchmark.py samples/sample.pdf
+```bash
+# Linux, macOS, WSL
+WORKERS=8 docker compose up -d
 
-Each worker count runs 3 times and the median is used. Output goes to
-`results/benchmark.csv` and `results/benchmark.png`.
+# Windows PowerShell
+$env:WORKERS=8; docker compose up -d
+```
 
-Each worker is limited to 1 CPU, so speedup flattens once the workers exceed the
-cores given to Docker. Our results are from a machine with 8 physical cores.
+Stop the stack with:
 
-## Fault tolerance demo
+```bash
+docker compose down
+```
 
-1. `WORKERS=4 docker compose up -d`
-2. Upload a 40 page PDF.
-3. While pages are processing: `docker stop clusterscan-worker-2`
-4. After the 5 second lease expires, that worker disappears from the dashboard,
-   its page is re-queued and the job still finishes with every page in order.
-   The page count line shows how many pages were recovered.
+### 2. Deploy Public Cross-Device Mode on Vercel
 
-Run `docker compose up -d` again to bring the worker back.
+The public browser-based benchmark deploys cleanly to Vercel without Docker:
 
-## How it works
+1. Import `Maazkb/clusterscan` in Vercel ([vercel.json](vercel.json) serves `app/static` and routes `/api/leaderboard` to the zero-dependency Node.js function [api/leaderboard.js](api/leaderboard.js)).
+2. Connect an **Upstash Redis** database from the Vercel Marketplace (populates `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`; Vercel KV aliases `KV_REST_API_URL` and `KV_REST_API_TOKEN` are also supported).
+3. Deploy. When running locally via Docker Compose without Upstash variables, `/api/leaderboard` automatically stores submissions in the local Redis container.
 
-    upload -> coordinator renders pages -> Redis pending queue -> workers (Tesseract)
-                                                                     |
-    ordered text <- coordinator sorts by page index <- Redis results-+
+---
 
-| PDC idea | Where in the code |
+## Architecture Overview
+
+```text
+Docker Cluster Mode (docker-native):
+  PDF upload -> FastAPI coordinator (PyMuPDF 200 DPI grayscale)
+             -> Redis pending queue (queue:pending)
+             -> N Docker Tesseract workers (BLMOVE, 1 CPU each, OMP_THREAD_LIMIT=1)
+             -> Atomic Lua STORE_RESULT (HSETNX) -> Ordered text by page index
+
+Cross-Device Browser Mode (browser-wasm):
+  Standard 10-page PDF (doc_id: 356388c20333)
+             -> PDF.js page rendering in browser
+             -> N Web Workers running Tesseract.js WASM (pull queue)
+             -> Integrity check (MARKER PAGE 1..10) + timing
+             -> POST /api/leaderboard -> Upstash Redis / local Redis
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full system diagram, Redis key schema, and API reference.
+
+| PDC Concept | Implementation |
 | --- | --- |
 | Data decomposition (one task per page) | `decompose` in `app/coordinator.py` |
-| Dynamic load balancing (idle workers pull) | `BLMOVE` loop in `app/worker.py` |
-| Visibility timeout and heartbeat | `beat` in `worker.py`, `recover_lost_tasks` in `coordinator.py` |
-| Idempotent results (no duplicate pages) | `STORE_RESULT` script in `app/common.py` |
-| Order preserving aggregation | `get_text` in `app/coordinator.py` |
-| Speedup, efficiency, Amdahl | `scripts/benchmark.py` and the dashboard |
+| Dynamic load balancing (idle workers pull) | `BLMOVE` loop in `app/worker.py` (Docker) & pull queue in `app/static/app.js` (Browser) |
+| Visibility timeout & heartbeat recovery | `beat` in `app/worker.py`, `recover_lost_tasks` in `app/coordinator.py` |
+| Idempotent result storage | `STORE_RESULT` Lua script in `app/common.py` |
+| Order-preserving aggregation | `get_text` in `app/coordinator.py` |
+| Speedup, efficiency & Karp-Flatt serial fraction | `scripts/benchmark.py` & dashboard scaling charts |
 
-## Serial baseline
+---
 
-To measure queue overhead, compare the 1 worker run with a plain serial run on
-the same PDF inside a worker container:
+## Benchmarking
 
-    docker compose cp scripts/serial_baseline.py worker:/tmp/serial.py
-    docker compose cp samples/sample.pdf worker:/tmp/sample.pdf
-    docker compose exec worker python /tmp/serial.py /tmp/sample.pdf
+### Automated Docker Native Benchmark (1, 2, 4, 8 Workers)
+
+With the Docker stack running and Python 3 installed on the host:
+
+```bash
+pip install pymupdf matplotlib
+python scripts/make_sample.py 40
+python scripts/benchmark.py samples/sample.pdf
+```
+
+Each worker count runs 3 trials and reports the median to `results/benchmark.csv` and `results/benchmark.png`. Each worker is limited to 1 CPU (`cpus: 1`, `OMP_THREAD_LIMIT=1`), so scaling flattens once workers exceed physical cores.
+
+#### Reference Docker Native Results (40-page PDF, 8-core laptop)
+
+| Workers | Median Time | Throughput | Speedup | Efficiency | Serial Fraction | Total OCR Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 42.84 s | 0.93 p/s | 1.00x | 100% | -- | 42.62 s |
+| 2 | 21.92 s | 1.83 p/s | 1.95x | 98% | 2.3% | 42.98 s |
+| 4 | 12.46 s | 3.21 p/s | 3.44x | 86% | 5.4% | 45.93 s |
+| 8 | 8.59 s | 4.66 p/s | 4.99x | 62% | 8.6% | 55.68 s |
+
+### Pure Serial Baseline
+
+To measure queue and IPC overhead against the 1-worker Docker run:
+
+```bash
+docker compose cp scripts/serial_baseline.py worker:/tmp/serial.py
+docker compose cp samples/sample.pdf worker:/tmp/sample.pdf
+docker compose exec worker python /tmp/serial.py /tmp/sample.pdf
+```
+
+### Cross-Device Browser Benchmark
+
+- Uses a standardized 10-page deterministic PDF (`app/static/benchmark-sample.pdf`, `doc_id: 356388c20333`) generated by `scripts/make_sample.py 10`.
+- Asset downloads and Tesseract WASM initialization happen **before** the benchmark timer starts so network speed does not skew CPU timings.
+- Browser WASM results (`execution_env: "browser-wasm"`) are stored and displayed separately from Docker Native results (`execution_env: "docker-native"`).
+- Hardware metadata uses only standard browser APIs (device category, OS, browser, architecture when exposed, logical CPU count, and capped browser memory). Exact CPU models and GPU specs are never fabricated.
+
+---
+
+## Fault Tolerance Demo
+
+1. Start 4 workers: `WORKERS=4 docker compose up -d` (or `$env:WORKERS=4; docker compose up -d` on PowerShell).
+2. Open **http://localhost:8000**, switch to **Docker Cluster**, and upload a 40-page PDF.
+3. While pages are processing, stop one worker container:
+
+   ```bash
+   docker stop clusterscan-worker-2
+   ```
+
+4. After the 5-second lease expires, the coordinator removes the dead worker, re-queues its in-flight page to the head of `queue:pending`, and the remaining workers finish all 40 pages in order.
+5. Bring the worker back with `docker compose up -d`.
+
+---
+
+## Repository Structure
+
+```text
+clusterscan/
+├── api/
+│   └── leaderboard.js            # Vercel serverless leaderboard API (zero deps)
+├── app/
+│   ├── common.py                 # Shared config, Redis keys, atomic STORE_RESULT Lua script
+│   ├── coordinator.py            # FastAPI coordinator, PDF decomposition, reaper, local leaderboard API
+│   ├── worker.py                 # Containerized Tesseract OCR worker with heartbeat & BLMOVE
+│   └── static/
+│       ├── index.html            # Unified Cross-Device + Docker Cluster dashboard
+│       ├── styles.css            # Token-driven responsive bento layout
+│       ├── app.js                # Browser OCR engine (PDF.js + Tesseract.js) & Docker UI client
+│       └── benchmark-sample.pdf  # Standardized 10-page browser benchmark PDF (doc_id: 356388c20333)
+├── docs/
+│   ├── ARCHITECTURE.md           # Technical architecture, Redis schema, and API reference
+│   ├── ClusterScan IEEE paper.pdf
+│   └── ClusterScan presentation.pptx
+├── results/
+│   ├── benchmark.csv             # Reference 40-page Docker benchmark dataset
+│   └── benchmark.png             # Speedup & efficiency plot
+├── scripts/
+│   ├── benchmark.py              # Automated multi-worker Docker benchmark runner
+│   ├── make_sample.py            # Deterministic scanned-style PDF generator
+│   └── serial_baseline.py        # Pure serial PyMuPDF + Tesseract baseline
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt
+├── vercel.json
+├── .env.example
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── LICENSE
+```
+
+---
+
+## Configuration
+
+Copy `.env.example` to `.env` if you want to customize optional settings (`WORKERS`, `RENDER_DPI`, `LEASE_SECONDS`, `MAX_ATTEMPTS`, `OCR_TIMEOUT`, `JOB_TTL`, or Upstash Redis REST credentials).
+
+---
 
 ## Limitations
 
-- Redis and the coordinator are single points of failure.
-- A coordinator restart during rendering leaves that job unfinished.
-- English only.
+- Redis and the FastAPI coordinator are single points of failure in Docker Cluster Mode.
+- Restarting the coordinator mid-render leaves that in-flight job incomplete.
+- OCR language is currently English (`eng`) only.
+- Browsers do not expose exact CPU model names or GPU specifications; public leaderboard hardware fields reflect only standard browser APIs.
+
+---
+
+## Authors & Academic Context
+
+Built for the **Parallel and Distributed Computing (PDC)** course at **Beaconhouse National University (BNU)**, Lahore:
+
+- Maaz Butt
+- Sheikh Muhammad Ibrahim
+- Muhammad Abdullah Abbas Naqvi
+- Saad Mughal
+
+## License
+
+Released under the [MIT License](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) for project policies.

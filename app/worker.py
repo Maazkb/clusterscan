@@ -54,13 +54,19 @@ def handle(r, raw):
         text, error = "", str(exc)
     elapsed = time.perf_counter() - started
 
-    if error and r.hincrby(f"job:{job_id}:attempts", index, 1) < common.MAX_ATTEMPTS:
-        r.lpush(common.PENDING, raw)
-        return
+    if error:
+        attempts = r.hincrby(f"job:{job_id}:attempts", index, 1)
+        r.expire(f"job:{job_id}:attempts", common.JOB_TTL)
+        if attempts < common.MAX_ATTEMPTS:
+            r.lpush(common.PENDING, raw)
+            return
     payload = json.dumps({"text": text, "seconds": elapsed,
                           "worker": WORKER_ID, "error": error})
     if common.store_result(r, job_id, index, payload, elapsed):
-        r.hincrby(common.info(WORKER_ID), "pages_done", 1)
+        if error:
+            r.hincrby(f"job:{job_id}", "failed_pages", 1)
+        else:
+            r.hincrby(common.info(WORKER_ID), "pages_done", 1)
     r.delete(f"page:{job_id}:{index}")
 
 
@@ -85,9 +91,11 @@ def main():
             raw = r.blmove(common.PENDING, mine, 1, "RIGHT", "LEFT")
             if raw is None:
                 continue
-            handle(r, raw)
-            r.lrem(mine, 1, raw)     # acknowledge
-            set_state(r, "idle")
+            try:
+                handle(r, raw)
+            finally:
+                r.lrem(mine, 1, raw)     # acknowledge
+                set_state(r, "idle")
         except Exception as exc:
             print("worker error:", exc, flush=True)
             time.sleep(1)
