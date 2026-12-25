@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=3">
 </head>
 <body>
   <div class="app-shell">
@@ -34,18 +34,51 @@
         </button>
       </nav>
 
-      <div class="device-chip" id="top-hw-pill" title="Hardware detected from browser APIs">
-        <i data-lucide="monitor" class="icon"></i>
-        <span id="top-hw-text">Detecting device...</span>
+      <div class="topbar-right">
+        <div class="device-chip" id="top-hw-pill" title="Hardware detected from browser APIs">
+          <i data-lucide="monitor" class="icon"></i>
+          <span id="top-hw-text">Detecting device...</span>
+        </div>
+        <div class="popover-anchor">
+          <button
+            class="icon-btn"
+            id="btn-docker-help"
+            type="button"
+            aria-label="Docker Cluster setup instructions"
+            aria-expanded="false"
+            aria-controls="docker-help-popover"
+            data-tooltip="Docker setup"
+          >
+            <i data-lucide="terminal" class="icon"></i>
+          </button>
+          <div class="popover-panel" id="docker-help-popover" role="dialog" aria-label="Docker Cluster Mode instructions" hidden>
+            <div class="popover-head">
+              <strong>Docker Cluster Mode</strong>
+              <button class="icon-btn icon-btn-sm" id="btn-close-docker-help" type="button" aria-label="Close instructions">
+                <i data-lucide="x" class="icon"></i>
+              </button>
+            </div>
+            <p class="notice-copy">
+              The distributed engine runs FastAPI, PyMuPDF, Redis and native Tesseract containers locally:
+            </p>
+            <div class="popover-cmds">
+              <span class="code-pill">docker compose build</span>
+              <span class="code-pill">docker compose up -d</span>
+            </div>
+            <p class="notice-copy">
+              Scale workers with <span class="code-pill">WORKERS=8</span>, then open <span class="code-pill">http://localhost:8000</span>.
+            </p>
+          </div>
+        </div>
       </div>
     </header>
 
-    <main>
+    <main class="main-stage">
       <!-- TAB 1: CROSS-DEVICE BROWSER BENCHMARK -->
       <section class="view active" id="view-browser" role="tabpanel" aria-labelledby="tab-browser">
-        <div class="bento-grid">
+        <div class="bento-grid browser-grid">
           <!-- Row 1, Left (7 cols): Run Card -->
-          <article class="card span-7">
+          <article class="card span-7 card-compact">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -85,11 +118,11 @@
               <div class="progress-fill" id="bench-progress"></div>
             </div>
 
-            <div class="page-matrix" id="bench-matrix" aria-label="10-page OCR progress grid"></div>
+            <div class="page-matrix page-matrix-10" id="bench-matrix" aria-label="10-page OCR progress grid"></div>
           </article>
 
           <!-- Row 1, Right (5 cols): Device & Latest Result -->
-          <article class="card span-5">
+          <article class="card span-5 card-compact">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -100,7 +133,7 @@
               <span class="chip mono-id" id="bench-doc-badge">356388c20333</span>
             </div>
 
-            <div class="kpi-grid">
+            <div class="kpi-grid kpi-grid-4">
               <div class="kpi-tile">
                 <span class="kpi-label">Total time</span>
                 <span class="kpi-val" id="res-total">--</span>
@@ -114,7 +147,7 @@
                 <span class="kpi-val" id="res-split">--</span>
               </div>
               <div class="kpi-tile">
-                <span class="kpi-label">Markers verified</span>
+                <span class="kpi-label">Markers</span>
                 <span class="kpi-val" id="res-markers">--</span>
               </div>
             </div>
@@ -155,7 +188,7 @@
           </article>
 
           <!-- Row 2, Left (8 cols): Leaderboard -->
-          <article class="card span-8">
+          <article class="card span-8 card-fill">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -164,6 +197,12 @@
                 <h2 class="card-title">Public Leaderboard</h2>
               </div>
               <div class="card-actions">
+                <div class="filter-pills" id="lb-filters" role="group" aria-label="Filter by device category">
+                  <button class="pill active" data-cat="" type="button">All</button>
+                  <button class="pill" data-cat="Desktop" type="button">Desktop</button>
+                  <button class="pill" data-cat="Mobile" type="button">Mobile</button>
+                  <button class="pill" data-cat="Tablet" type="button">Tablet</button>
+                </div>
                 <span class="chip" id="lb-summary-badge">Loading...</span>
                 <button class="icon-btn" id="btn-refresh-lb" type="button" aria-label="Refresh leaderboard" data-tooltip="Refresh leaderboard">
                   <i data-lucide="refresh-cw" class="icon"></i>
@@ -171,14 +210,7 @@
               </div>
             </div>
 
-            <div class="filter-pills" id="lb-filters" role="group" aria-label="Filter by device category">
-              <button class="pill active" data-cat="" type="button">All</button>
-              <button class="pill" data-cat="Desktop" type="button">Desktop</button>
-              <button class="pill" data-cat="Mobile" type="button">Mobile</button>
-              <button class="pill" data-cat="Tablet" type="button">Tablet</button>
-            </div>
-
-            <div class="table-wrap lb-table-wrap">
+            <div class="table-wrap lb-table-wrap scroll-area">
               <table class="lb-table">
                 <thead>
                   <tr>
@@ -202,7 +234,7 @@
           </article>
 
           <!-- Row 2, Right (4 cols): Throughput Comparison -->
-          <article class="card span-4">
+          <article class="card span-4 card-fill">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -213,7 +245,7 @@
               <span class="chip">pages/sec</span>
             </div>
 
-            <div class="bar-list" id="compare-bars">
+            <div class="bar-list scroll-area" id="compare-bars">
               <div class="empty-state">Run a benchmark to compare throughput across devices.</div>
             </div>
           </article>
@@ -222,9 +254,9 @@
 
       <!-- TAB 2: DOCKER CLUSTER MODE -->
       <section class="view" id="view-docker" role="tabpanel" aria-labelledby="tab-docker">
-        <div class="bento-grid" id="docker-online-ui">
-          <!-- Row 1, Left (7 cols): Upload & Live Job -->
-          <article class="card span-7">
+        <div class="bento-grid docker-grid" id="docker-online-ui">
+          <!-- Row 1, Left (8 cols): Upload & Live Job -->
+          <article class="card span-8 card-fill">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -267,18 +299,18 @@
             </div>
 
             <div class="status-row">
-              <div>
+              <div class="job-meta">
                 <strong id="docker-job-title">No document yet</strong>
-                <div class="stage-text" id="docker-job-sub" aria-live="polite">Select a PDF to process pages in parallel.</div>
+                <span class="stage-text" id="docker-job-sub" aria-live="polite">Select a PDF to process pages in parallel.</span>
               </div>
               <div class="timer-display compact" id="docker-job-time"></div>
             </div>
 
-            <div class="page-matrix docker-matrix" id="docker-pages" aria-label="Docker job page tiles"></div>
+            <div class="page-matrix docker-matrix scroll-area" id="docker-pages" aria-label="Docker job page tiles"></div>
           </article>
 
-          <!-- Row 1, Right (5 cols): Workers & Queue -->
-          <article class="card span-5">
+          <!-- Row 1, Right (4 cols): Worker Pool -->
+          <article class="card span-4 card-fill">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -289,13 +321,13 @@
               <span class="chip" id="docker-queued">0 queued</span>
             </div>
 
-            <div class="worker-grid" id="docker-workers">
+            <div class="worker-grid scroll-area" id="docker-workers">
               <div class="empty-state">Checking Docker workers...</div>
             </div>
           </article>
 
-          <!-- Row 2, Left (7 cols): Recent Jobs -->
-          <article class="card span-7">
+          <!-- Row 2, Left (4 cols): Recent Jobs -->
+          <article class="card span-4 card-fill">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -303,11 +335,11 @@
                 </span>
                 <h2 class="card-title">Recent Jobs</h2>
               </div>
-              <span class="chip">Ordered text output</span>
+              <span class="chip">Ordered text</span>
             </div>
 
-            <div class="table-wrap lb-table-wrap">
-              <table class="lb-table">
+            <div class="table-wrap lb-table-wrap scroll-area">
+              <table class="lb-table compact-table">
                 <thead>
                   <tr>
                     <th>Document</th>
@@ -325,8 +357,8 @@
             </div>
           </article>
 
-          <!-- Row 2, Right (5 cols): Scaling Chart -->
-          <article class="card span-5">
+          <!-- Row 2, Middle (4 cols): Scaling Chart -->
+          <article class="card span-4 card-fill">
             <div class="card-head">
               <div class="card-title-group">
                 <span class="card-icon" aria-hidden="true">
@@ -338,12 +370,48 @@
             </div>
 
             <div class="charts-stack" id="docker-charts"></div>
-            <div class="table-wrap" id="docker-bench-table"></div>
+            <div class="table-wrap scroll-area" id="docker-bench-table"></div>
+          </article>
+
+          <!-- Row 2, Right (4 cols): Reference Docker Results -->
+          <article class="card span-4 card-fill">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="bar-chart-3" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Reference Docker Results</h2>
+              </div>
+              <span class="chip chip-success">40p, 8-core</span>
+            </div>
+
+            <div class="table-wrap scroll-area">
+              <table class="compact-table">
+                <thead>
+                  <tr>
+                    <th>Workers</th>
+                    <th>Median</th>
+                    <th>Throughput</th>
+                    <th>Speedup</th>
+                    <th>Efficiency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>1w</td><td>42.84 s</td><td>0.93 p/s</td><td>1.00x</td><td>100%</td></tr>
+                  <tr><td>2w</td><td>21.92 s</td><td>1.83 p/s</td><td>1.95x</td><td>98%</td></tr>
+                  <tr><td>4w</td><td>12.46 s</td><td>3.21 p/s</td><td>3.44x</td><td>86%</td></tr>
+                  <tr><td>8w</td><td>8.59 s</td><td>4.66 p/s</td><td>4.99x</td><td>62%</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="footnote">
+              Native C++ Tesseract IEEE paper baseline, kept separate from Browser WASM.
+            </div>
           </article>
         </div>
 
         <!-- Docker Offline Notice (Vercel / serverless) -->
-        <div class="bento-grid" id="docker-offline-ui" hidden>
+        <div class="bento-grid docker-offline-grid" id="docker-offline-ui" hidden>
           <article class="card span-7">
             <div class="card-head">
               <div class="card-title-group">
@@ -355,7 +423,7 @@
               <span class="chip">Local only</span>
             </div>
             <p class="notice-copy">
-              The Docker cluster runs FastAPI, PyMuPDF, Redis and native Tesseract containers on your machine. Start it locally with:
+              The Docker cluster runs FastAPI, PyMuPDF, Redis and native Tesseract containers on your machine. Click the terminal button in the header for setup commands, or run:
             </p>
             <p class="notice-copy">
               <span class="code-pill">docker compose build</span>
@@ -407,6 +475,6 @@
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=3" defer></script>
 </body>
 </html>

@@ -961,6 +961,35 @@
       });
     });
 
+    // Docker setup popover in header
+    const helpBtn = $("btn-docker-help");
+    const helpPop = $("docker-help-popover");
+    const closeHelp = $("btn-close-docker-help");
+    if (helpBtn && helpPop) {
+      const setHelpOpen = (open) => {
+        helpPop.hidden = !open;
+        helpBtn.setAttribute("aria-expanded", String(open));
+      };
+      helpBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setHelpOpen(helpPop.hidden);
+      });
+      if (closeHelp) {
+        closeHelp.addEventListener("click", () => setHelpOpen(false));
+      }
+      document.addEventListener("click", (e) => {
+        if (!helpPop.hidden && !helpPop.contains(e.target) && e.target !== helpBtn) {
+          setHelpOpen(false);
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !helpPop.hidden) {
+          setHelpOpen(false);
+          helpBtn.focus();
+        }
+      });
+    }
+
     // Custom accessible drag-and-drop file input
     const fileInput = $("docker-file");
     const drop = $("docker-drop");

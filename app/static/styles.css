@@ -59,6 +59,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 ::selection {
   background: var(--accent-soft);
   color: var(--ink);
@@ -69,7 +73,7 @@ html {
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -80,7 +84,7 @@ html {
 body {
   margin: 0;
   padding: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
   overflow-x: hidden;
@@ -165,32 +169,34 @@ a:hover {
   to { transform: rotate(360deg); }
 }
 
-/* Shell & Light Header */
+/* Full-width App Shell (default fluid; locked to 100dvh at >=1280px & >=800px) */
 .app-shell {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: var(--space-2) var(--space-3) var(--space-4);
+  width: 100%;
+  padding: 0 20px 16px;
+  display: flex;
+  flex-direction: column;
 }
 
 .topbar {
+  height: 64px;
+  flex: 0 0 64px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) 0 var(--space-3);
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   justify-self: start;
 }
 
 .brand-circle {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--surface);
@@ -239,7 +245,7 @@ a:hover {
   font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 600;
-  padding: 8px 18px;
+  padding: 7px 16px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   display: inline-flex;
@@ -271,16 +277,23 @@ a:hover {
   background: var(--success);
 }
 
-.device-chip {
+.topbar-right {
   justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
+  min-width: 0;
+}
+
+.device-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-2);
   white-space: nowrap;
@@ -289,20 +302,73 @@ a:hover {
   text-overflow: ellipsis;
 }
 
-/* Views & 12-column Bento Grid */
+/* Header Popover (Docker Setup Instructions) */
+.popover-anchor {
+  position: relative;
+}
+
+.popover-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inner);
+  padding: var(--space-2);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 50;
+}
+
+.popover-panel[hidden] {
+  display: none;
+}
+
+.popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.popover-cmds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Main stage & Views */
+.main-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .view {
   display: none;
 }
 
 .view.active {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
+/* 12-Column Bento Grid */
 .bento-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-2);
   align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .span-4 { grid-column: span 4; }
@@ -316,19 +382,25 @@ a:hover {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: var(--space-3);
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 12px;
   min-width: 0;
+  min-height: 0;
+}
+
+.card-fill {
+  overflow: visible;
 }
 
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .card-title-group {
@@ -339,8 +411,8 @@ a:hover {
 }
 
 .card-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-pill);
   background: var(--surface-muted);
   border: 1px solid var(--border);
@@ -363,6 +435,13 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scroll-area {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 
 /* Pills & Chips */
@@ -370,7 +449,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface-muted);
@@ -400,8 +479,8 @@ a:hover {
   font-family: var(--font-ui);
   font-size: 14px;
   font-weight: 600;
-  padding: 10px 20px;
-  min-height: 40px;
+  padding: 8px 18px;
+  min-height: 38px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -409,12 +488,7 @@ a:hover {
   gap: 8px;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease),
-    opacity var(--dur-fast) var(--ease);
-}
-
-.btn:active:not(:disabled) {
-  transform: scale(0.98);
+    border-color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
 
 .btn:disabled {
@@ -453,8 +527,8 @@ a:hover {
 
 .icon-btn {
   appearance: none;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -465,8 +539,12 @@ a:hover {
   cursor: pointer;
   flex-shrink: 0;
   position: relative;
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.icon-btn-sm {
+  width: 28px;
+  height: 28px;
 }
 
 .icon-btn:hover:not(:disabled) {
@@ -487,9 +565,8 @@ a:hover {
 [data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
+  top: calc(100% + 8px);
+  right: 0;
   padding: 6px 10px;
   border-radius: 10px;
   background: var(--ink);
@@ -500,14 +577,13 @@ a:hover {
   pointer-events: none;
   opacity: 0;
   box-shadow: var(--shadow-popover);
-  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  transition: opacity var(--dur-fast) var(--ease);
   z-index: 40;
 }
 
 [data-tooltip]:hover::after,
 [data-tooltip]:focus-visible::after {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
 }
 
 /* Segmented worker picker */
@@ -515,8 +591,8 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px;
-  background: var(--surface-muted);
+  padding: 3px;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
 }
@@ -527,9 +603,9 @@ a:hover {
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
@@ -537,7 +613,7 @@ a:hover {
 
 .seg-btn:hover:not(.active):not(:disabled) {
   color: var(--ink);
-  background: var(--surface);
+  background: var(--surface-muted);
 }
 
 .seg-btn.active {
@@ -553,11 +629,11 @@ a:hover {
 /* Run Hero inside Run Card */
 .run-hero {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   flex-wrap: wrap;
-  padding: var(--space-2);
+  padding: 12px 16px;
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-inner);
@@ -566,7 +642,7 @@ a:hover {
 .timer-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -590,7 +666,7 @@ a:hover {
 
 .run-controls {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -598,7 +674,7 @@ a:hover {
 .picker-wrap {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .picker-label {
@@ -613,10 +689,19 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
+}
+
+.job-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .stage-text {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-2);
   min-width: 0;
 }
@@ -630,11 +715,12 @@ a:hover {
 
 .progress-track {
   width: 100%;
-  height: 8px;
+  height: 7px;
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .progress-fill {
@@ -658,20 +744,23 @@ a:hover {
 /* Page Tile Matrices */
 .page-matrix {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
+/* 10 tiles in one row on desktop */
+.page-matrix-10 {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
 .page-matrix.docker-matrix {
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-  max-height: 216px;
-  overflow-y: auto;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  align-content: start;
   padding-right: 4px;
 }
 
 .tile {
-  min-height: 64px;
-  padding: 6px 4px;
+  min-height: 60px;
+  padding: 5px 3px;
   border-radius: var(--radius-inner);
   border: 1px dashed var(--border-strong);
   background: var(--surface-muted);
@@ -684,11 +773,11 @@ a:hover {
   position: relative;
   overflow: hidden;
   transition: background var(--dur-med) var(--ease), border-color var(--dur-med) var(--ease),
-    color var(--dur-med) var(--ease), transform var(--dur-fast) var(--ease);
+    color var(--dur-med) var(--ease);
 }
 
 .docker-matrix .tile {
-  min-height: 48px;
+  min-height: 44px;
   border-radius: 12px;
 }
 
@@ -744,27 +833,36 @@ a:hover {
   gap: var(--space-1);
 }
 
+.kpi-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .kpi-tile {
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-inner);
-  padding: 12px 14px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .kpi-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
+  white-space: nowrap;
 }
 
 .kpi-val {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .speedup-banner {
@@ -772,12 +870,12 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-radius: var(--radius-inner);
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
   color: var(--accent-strong);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -788,8 +886,8 @@ a:hover {
 .spec-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 12px;
-  padding: 14px;
+  gap: 8px 12px;
+  padding: 10px 12px;
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-inner);
@@ -799,7 +897,7 @@ a:hover {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .spec-k {
@@ -809,7 +907,7 @@ a:hover {
 }
 
 .spec-v {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
@@ -821,9 +919,8 @@ a:hover {
 .submit-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
   margin-top: auto;
-  padding-top: 4px;
 }
 
 .submit-row {
@@ -835,8 +932,8 @@ a:hover {
 .input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 40px;
-  padding: 0 16px;
+  height: 38px;
+  padding: 0 14px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--surface-muted);
@@ -862,7 +959,7 @@ a:hover {
 .submit-msg {
   font-size: 12px;
   color: var(--text-2);
-  min-height: 18px;
+  min-height: 16px;
 }
 
 .submit-msg.ok {
@@ -879,7 +976,7 @@ a:hover {
 .filter-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 
 .pill {
@@ -890,7 +987,7 @@ a:hover {
   font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
@@ -912,21 +1009,19 @@ a:hover {
 /* Tables */
 .table-wrap {
   width: 100%;
-  overflow-x: auto;
-  max-height: 360px;
-  overflow-y: auto;
+  overflow: auto;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 th,
 td {
   text-align: left;
-  padding: 12px 10px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -938,7 +1033,7 @@ th {
   color: var(--text-3);
   font-size: 12px;
   font-weight: 600;
-  z-index: 1;
+  z-index: 2;
 }
 
 tbody tr {
@@ -957,6 +1052,31 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
+.compact-table th,
+.compact-table td {
+  padding: 8px 5px;
+}
+
+.compact-table td:first-child strong {
+  display: inline-block;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+@media (max-width: 1440px) and (min-width: 768px) {
+  .compact-table th,
+  .compact-table td {
+    padding: 7px 4px;
+    font-size: 12px;
+  }
+
+  .compact-table td:first-child strong {
+    max-width: 76px;
+  }
+}
+
 .sub-cell {
   display: block;
   font-size: 12px;
@@ -968,8 +1088,8 @@ tbody tr:last-child td {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-pill);
   background: var(--surface-muted);
   border: 1px solid var(--border);
@@ -984,17 +1104,19 @@ tbody tr:last-child td {
   color: var(--surface);
 }
 
-/* Throughput Comparison Bars */
+/* Throughput Comparison Bars (stretch to fill card) */
 .bar-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 10px;
+  padding-right: 4px;
 }
 
 .bar-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .bar-meta {
@@ -1002,7 +1124,7 @@ tbody tr:last-child td {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .bar-name {
@@ -1047,7 +1169,7 @@ tbody tr:last-child td {
   padding: var(--space-3) var(--space-2);
   text-align: center;
   color: var(--text-2);
-  font-size: 14px;
+  font-size: 13px;
   background: var(--surface-muted);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-inner);
@@ -1056,6 +1178,7 @@ tbody tr:last-child td {
 .footnote {
   font-size: 12px;
   color: var(--text-3);
+  flex-shrink: 0;
 }
 
 /* Custom Drag-and-Drop File Input (Docker Tab) */
@@ -1075,13 +1198,14 @@ tbody tr:last-child td {
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-inner);
   background: var(--surface-muted);
-  padding: var(--space-2);
+  padding: 10px 14px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   cursor: pointer;
+  flex-shrink: 0;
   transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 
@@ -1098,15 +1222,15 @@ tbody tr:last-child td {
 .dropzone-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  flex: 1 1 220px;
+  flex: 1 1 200px;
 }
 
 .dropzone-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -1135,7 +1259,7 @@ tbody tr:last-child td {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px 6px 14px;
+  padding: 4px 6px 4px 12px;
   border-radius: var(--radius-pill);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1150,7 +1274,7 @@ tbody tr:last-child td {
   font-size: 12px;
   font-weight: 600;
   color: var(--ink);
-  max-width: 180px;
+  max-width: 160px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1162,21 +1286,23 @@ tbody tr:last-child td {
   white-space: nowrap;
 }
 
-/* Docker Worker Cards */
+/* Docker Worker Cards (2x2 grid; scrolls when >4 workers) */
 .worker-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
+  align-content: start;
+  padding-right: 4px;
 }
 
 .w-card {
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-inner);
-  padding: 12px 14px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -1189,19 +1315,20 @@ tbody tr:last-child td {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .w-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: var(--radius-pill);
   font-size: 12px;
   font-weight: 700;
   background: var(--w-bg);
   color: var(--w-fg);
+  flex-shrink: 0;
 }
 
 .w-id {
@@ -1218,11 +1345,12 @@ tbody tr:last-child td {
   color: var(--text-2);
 }
 
-/* Scaling Charts */
+/* Scaling Charts (stretches to fill card) */
 .charts-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 170px;
 }
 
 .chart-box {
@@ -1230,11 +1358,17 @@ tbody tr:last-child td {
   border: 1px solid var(--border);
   border-radius: var(--radius-inner);
   padding: 12px;
+  flex: 1 1 auto;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .chart-box svg {
   width: 100%;
-  height: auto;
+  height: 100%;
+  max-height: 100%;
   display: block;
 }
 
@@ -1245,10 +1379,19 @@ tbody tr:last-child td {
 }
 
 .chart-empty-msg {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-2);
   margin: 8px 0 0;
   text-align: center;
+}
+
+#docker-bench-table:empty {
+  display: none;
+}
+
+#docker-bench-table {
+  flex: 0 1 auto;
+  max-height: 130px;
 }
 
 /* Docker Offline Notice */
@@ -1264,9 +1407,9 @@ tbody tr:last-child td {
 
 .notice-copy {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-2);
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 /* Toast Popover */
@@ -1286,11 +1429,11 @@ tbody tr:last-child td {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 10px 16px;
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--surface);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   box-shadow: var(--shadow-popover);
   animation: toast-in var(--dur-med) var(--ease);
@@ -1320,42 +1463,129 @@ tbody tr:last-child td {
   }
 }
 
-/* Responsive: Tablet (768x1024) */
-@media (max-width: 1024px) {
+/* ============================================================================
+   DESKTOP SINGLE-SCREEN LOCK (>=1280px wide AND >=800px tall)
+   Fits 1920x910 and 1920x1080 with scrollHeight === innerHeight
+   ============================================================================ */
+@media (min-width: 1280px) and (min-height: 800px) {
+  html,
+  body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .card-fill {
+    overflow: hidden;
+  }
+
+  .scroll-area {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .charts-stack {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .chart-box {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .browser-grid {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .docker-grid {
+    grid-template-rows: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+}
+
+/* Released height (<800px tall on desktop, e.g. 1366x768) */
+@media (max-height: 799px) and (min-width: 1280px) {
+  .scroll-area {
+    max-height: 340px;
+  }
+
+  .docker-matrix.scroll-area {
+    max-height: 220px;
+  }
+
+  .worker-grid.scroll-area {
+    max-height: 260px;
+  }
+}
+
+/* ============================================================================
+   TABLET & MEDIUM SCREENS (768px to 1279px wide): 2 columns, normal scroll
+   ============================================================================ */
+@media (max-width: 1279px) and (min-width: 768px) {
   .topbar {
-    grid-template-columns: auto 1fr;
-    row-gap: 12px;
+    grid-template-columns: auto 1fr auto;
   }
 
   .device-chip {
-    display: none;
+    max-width: 220px;
   }
 
-  .mode-tabs {
-    justify-self: end;
+  .bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .span-4,
   .span-5,
   .span-7,
   .span-8 {
-    grid-column: span 12;
+    grid-column: span 1;
+  }
+
+  /* Full-width for Leaderboard & Reference when odd count */
+  .browser-grid > .span-8 {
+    grid-column: span 2;
+  }
+
+  .docker-grid > .span-8 {
+    grid-column: span 2;
+  }
+
+  .page-matrix-10 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scroll-area {
+    max-height: 360px;
   }
 }
 
-/* Responsive: Mobile (390x844) */
-@media (max-width: 640px) {
+/* ============================================================================
+   MOBILE (<768px wide, e.g. 390x844): 1 column, no horizontal scroll
+   ============================================================================ */
+@media (max-width: 767px) {
   .app-shell {
     padding: 12px 16px 24px;
   }
 
   .topbar {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding-bottom: var(--space-2);
+    height: auto;
+    flex: 0 0 auto;
+    grid-template-columns: 1fr auto;
+    row-gap: 10px;
+    padding-bottom: 12px;
   }
 
   .mode-tabs {
+    grid-column: 1 / -1;
     width: 100%;
     justify-self: stretch;
   }
@@ -1365,6 +1595,21 @@ tbody tr:last-child td {
     justify-content: center;
     min-height: 44px;
     padding: 10px 12px;
+  }
+
+  .device-chip {
+    display: none;
+  }
+
+  .bento-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .span-4,
+  .span-5,
+  .span-7,
+  .span-8 {
+    grid-column: span 1;
   }
 
   .card {
@@ -1389,9 +1634,23 @@ tbody tr:last-child td {
     height: 44px;
   }
 
+  .icon-btn-sm {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
   .run-controls {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .page-matrix-10 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .spec-grid {
@@ -1407,10 +1666,26 @@ tbody tr:last-child td {
     align-items: stretch;
   }
 
-  /* Mobile leaderboard rows become cards */
-  .lb-table-wrap {
-    overflow-x: visible;
+  .scroll-area {
     max-height: none;
+    overflow: visible;
+  }
+
+  .docker-matrix.scroll-area {
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  /* Mobile leaderboard & recent jobs rows become stacked cards */
+  .lb-table-wrap {
+    overflow: visible;
+    max-height: none;
+  }
+
+  .compact-table:not(.lb-table) th,
+  .compact-table:not(.lb-table) td {
+    padding: 7px 4px;
+    font-size: 12px;
   }
 
   .lb-table thead {
