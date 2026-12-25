@@ -1,0 +1,28 @@
+services:
+  redis:
+    image: redis:7-alpine
+
+  coordinator:
+    build: .
+    image: clusterscan
+    command: uvicorn coordinator:app --host 0.0.0.0 --port 8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - redis
+
+  worker:
+    image: clusterscan
+    pull_policy: never
+    command: python worker.py
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      OMP_THREAD_LIMIT: "1"
+    cpus: 1
+    deploy:
+      replicas: ${WORKERS:-4}
+    depends_on:
+      - redis
+      - coordinator
