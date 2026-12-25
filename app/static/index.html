@@ -3,172 +3,187 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ClusterScan — Cross-Device OCR Benchmark &amp; Parallel Engine</title>
+  <title>ClusterScan | Cross-Device OCR Benchmark</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%230E0E0E'/%3E%3Crect x='18' y='18' width='12' height='12' rx='3' fill='%23E0654A'/%3E%3Crect x='34' y='18' width='12' height='12' rx='3' fill='%23FFFFFF'/%3E%3Crect x='18' y='34' width='12' height='12' rx='3' fill='%23FFFFFF'/%3E%3Crect x='34' y='34' width='12' height='12' rx='3' fill='%23FFFFFF' opacity='0.55'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <span></span><span></span><span></span><span></span>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-circle" aria-hidden="true">
+          <i data-lucide="scan-text" class="icon-lg"></i>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ClusterScan</span>
+          <span class="brand-sub">OCR Benchmark</span>
+        </div>
       </div>
-      <span class="brand-title">ClusterScan</span>
-      <span class="brand-sub">Parallel PDF-to-OCR Benchmark</span>
-    </div>
 
-    <nav class="mode-tabs" role="tablist" aria-label="Execution Mode">
-      <button class="mode-tab active" id="tab-browser" role="tab" aria-selected="true" data-mode="browser">
-        <i data-lucide="cpu" class="icon"></i>
-        Cross-Device Benchmark
-      </button>
-      <button class="mode-tab" id="tab-docker" role="tab" aria-selected="false" data-mode="docker">
-        <span class="status-dot" id="docker-dot"></span>
-        Docker Cluster
-      </button>
-    </nav>
+      <nav class="mode-tabs" role="tablist" aria-label="Execution mode">
+        <button class="mode-tab active" id="tab-browser" role="tab" aria-selected="true" data-mode="browser" type="button">
+          <i data-lucide="cpu" class="icon"></i>
+          <span>Cross-Device</span>
+        </button>
+        <button class="mode-tab" id="tab-docker" role="tab" aria-selected="false" data-mode="docker" type="button">
+          <span class="status-dot" id="docker-dot" aria-hidden="true"></span>
+          <span>Docker Cluster</span>
+        </button>
+      </nav>
 
-    <div class="hw-pill mono" id="top-hw-pill" title="Hardware detected via browser APIs">
-      Detecting device...
-    </div>
-  </header>
+      <div class="device-chip" id="top-hw-pill" title="Hardware detected from browser APIs">
+        <i data-lucide="monitor" class="icon"></i>
+        <span id="top-hw-text">Detecting device...</span>
+      </div>
+    </header>
 
-  <main class="workspace">
-    <!-- VIEW 1: PUBLIC CROSS-DEVICE BROWSER BENCHMARK -->
-    <section class="view active" id="view-browser" aria-labelledby="tab-browser">
-      <div class="bento">
-        <!-- Left column: Runner, Live 10-page OCR Matrix, Result & Hardware -->
-        <div class="col">
-          <div class="card">
+    <main>
+      <!-- TAB 1: CROSS-DEVICE BROWSER BENCHMARK -->
+      <section class="view active" id="view-browser" role="tabpanel" aria-labelledby="tab-browser">
+        <div class="bento-grid">
+          <!-- Row 1, Left (7 cols): Run Card -->
+          <article class="card span-7">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="gauge" class="icon"></i>
-                On-Device Browser OCR Benchmark
-              </h2>
-              <span class="badge wasm">Browser WASM · 10 Pages</span>
-            </div>
-
-            <div class="run-bar">
-              <div class="worker-picker">
-                <span class="picker-label">Web Workers</span>
-                <div class="seg-group" id="worker-seg" role="radiogroup" aria-label="Web Worker count"></div>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="gauge" class="icon-lg"></i>
+                </span>
+                <h1 class="card-title">Browser OCR Benchmark</h1>
               </div>
-              <button class="btn btn-primary" id="btn-run-bench">
-                <i data-lucide="play" class="icon"></i>
-                Run Benchmark
-              </button>
+              <span class="chip chip-accent">Browser WASM, 10 pages</span>
             </div>
 
-            <div class="run-status">
-              <div class="stage-text" id="bench-stage">
-                Ready. Runs PDF.js + Tesseract.js WASM locally on your CPU.
+            <div class="run-hero">
+              <div class="timer-block">
+                <span class="timer-label">Elapsed time</span>
+                <div class="timer-display" id="bench-timer">0.00 s</div>
               </div>
-              <div class="live-timer mono" id="bench-timer">0.00 s</div>
+
+              <div class="run-controls">
+                <div class="picker-wrap">
+                  <span class="picker-label">Web Workers</span>
+                  <div class="seg-group" id="worker-seg" role="radiogroup" aria-label="Web Worker count"></div>
+                </div>
+                <button class="btn btn-primary" id="btn-run-bench" type="button">
+                  <i data-lucide="play" class="icon"></i>
+                  <span id="btn-run-label">Run Benchmark</span>
+                </button>
+              </div>
             </div>
 
-            <div class="progress-track" aria-hidden="true">
+            <div class="status-row">
+              <div class="stage-text" id="bench-stage" aria-live="polite">
+                Runs PDF.js and Tesseract.js locally on your CPU.
+              </div>
+              <span class="progress-pct" id="bench-pct">0%</span>
+            </div>
+
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bench-progress-track">
               <div class="progress-fill" id="bench-progress"></div>
             </div>
 
-            <div class="page-matrix" id="bench-matrix" aria-label="10-page live OCR grid"></div>
-          </div>
+            <div class="page-matrix" id="bench-matrix" aria-label="10-page OCR progress grid"></div>
+          </article>
 
-          <div class="card card-grow">
+          <!-- Row 1, Right (5 cols): Device & Latest Result -->
+          <article class="card span-5">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="laptop" class="icon"></i>
-                Your Device &amp; Latest Result
-              </h2>
-              <span class="badge mono" id="bench-doc-badge">doc: 356388c20333 · v1</span>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="laptop" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Device and Latest Result</h2>
+              </div>
+              <span class="chip mono-id" id="bench-doc-badge">356388c20333</span>
             </div>
 
             <div class="kpi-grid">
-              <div class="kpi">
-                <div class="kpi-label">Total Time</div>
-                <div class="kpi-val mono" id="res-total">—</div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Total time</span>
+                <span class="kpi-val" id="res-total">--</span>
               </div>
-              <div class="kpi">
-                <div class="kpi-label">Throughput</div>
-                <div class="kpi-val mono" id="res-pps">—</div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Throughput</span>
+                <span class="kpi-val" id="res-pps">--</span>
               </div>
-              <div class="kpi">
-                <div class="kpi-label">Render / OCR</div>
-                <div class="kpi-val mono" id="res-split">—</div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Render / OCR</span>
+                <span class="kpi-val" id="res-split">--</span>
               </div>
-              <div class="kpi">
-                <div class="kpi-label">Integrity</div>
-                <div class="kpi-val mono" id="res-markers">—</div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Markers verified</span>
+                <span class="kpi-val" id="res-markers">--</span>
               </div>
             </div>
 
-            <div class="spec-grid" id="hw-specs">
-              <div class="spec-item"><div class="spec-k">Category</div><div class="spec-v" id="hw-cat">—</div></div>
-              <div class="spec-item"><div class="spec-k">OS</div><div class="spec-v" id="hw-os">—</div></div>
-              <div class="spec-item"><div class="spec-k">Browser</div><div class="spec-v" id="hw-browser">—</div></div>
-              <div class="spec-item"><div class="spec-k">Architecture</div><div class="spec-v mono" id="hw-arch">—</div></div>
-              <div class="spec-item"><div class="spec-k">Logical Cores</div><div class="spec-v mono" id="hw-cores">—</div></div>
-              <div class="spec-item"><div class="spec-k">Browser Memory</div><div class="spec-v mono" id="hw-mem">—</div></div>
+            <div class="speedup-banner" id="speedup-banner" hidden>
+              <span id="speedup-label">Measured speedup</span>
+              <span id="speedup-val"></span>
             </div>
 
-            <div class="submit-bar">
-              <input
-                type="text"
-                class="input"
-                id="device-label"
-                maxlength="48"
-                placeholder="Optional device label (e.g. MacBook Air M2, Pixel 8)"
-                aria-label="Optional device label"
-              >
-              <button class="btn btn-secondary" id="btn-submit-lb" disabled>
-                <i data-lucide="upload" class="icon"></i>
-                Submit Result
-              </button>
+            <div class="spec-grid" aria-label="Detected browser hardware">
+              <div class="spec-item"><span class="spec-k">Category</span><span class="spec-v" id="hw-cat">--</span></div>
+              <div class="spec-item"><span class="spec-k">OS</span><span class="spec-v" id="hw-os">--</span></div>
+              <div class="spec-item"><span class="spec-k">Browser</span><span class="spec-v" id="hw-browser">--</span></div>
+              <div class="spec-item"><span class="spec-k">Architecture</span><span class="spec-v" id="hw-arch">--</span></div>
+              <div class="spec-item"><span class="spec-k">Logical cores</span><span class="spec-v" id="hw-cores">--</span></div>
+              <div class="spec-item"><span class="spec-k">Memory</span><span class="spec-v" id="hw-mem">--</span></div>
             </div>
-            <div class="submit-msg" id="submit-msg" role="status">
-              Complete a benchmark run to publish your device to the public leaderboard.
-            </div>
-          </div>
-        </div>
 
-        <!-- Right column: Public Leaderboard & Device Comparison -->
-        <div class="col">
-          <div class="card card-grow">
+            <div class="submit-block">
+              <div class="submit-row">
+                <input
+                  type="text"
+                  class="input"
+                  id="device-label"
+                  maxlength="48"
+                  placeholder="Optional device label (e.g. ThinkPad i7)"
+                  aria-label="Optional device label"
+                >
+                <button class="btn btn-dark" id="btn-submit-lb" type="button" disabled>
+                  <i data-lucide="upload" class="icon"></i>
+                  <span>Submit</span>
+                </button>
+              </div>
+              <div class="submit-msg" id="submit-msg" role="status" aria-live="polite">
+                Run a benchmark to submit your result.
+              </div>
+            </div>
+          </article>
+
+          <!-- Row 2, Left (8 cols): Leaderboard -->
+          <article class="card span-8">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="trophy" class="icon"></i>
-                Public Leaderboard &amp; Device Comparison
-              </h2>
-              <span class="badge mono" id="lb-summary-badge">Loading...</span>
-            </div>
-
-            <div class="lb-controls">
-              <div class="filter-pills" id="lb-filters" role="group" aria-label="Filter by device category">
-                <button class="pill active" data-cat="">All</button>
-                <button class="pill" data-cat="Desktop">Desktop</button>
-                <button class="pill" data-cat="Mobile">Mobile</button>
-                <button class="pill" data-cat="Tablet">Tablet</button>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="trophy" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Public Leaderboard</h2>
               </div>
-              <span class="badge mono" id="lb-env-note">Browser WASM only · separate from Docker Native</span>
-            </div>
-
-            <div class="compare-box">
-              <div class="compare-head">
-                <span>Throughput Comparison (pages/sec — higher is faster)</span>
-                <span class="mono" id="compare-sub">Top devices vs. your run</span>
-              </div>
-              <div class="bar-list" id="compare-bars">
-                <div class="empty-state">Run or submit a benchmark to compare devices.</div>
+              <div class="card-actions">
+                <span class="chip" id="lb-summary-badge">Loading...</span>
+                <button class="icon-btn" id="btn-refresh-lb" type="button" aria-label="Refresh leaderboard" data-tooltip="Refresh leaderboard">
+                  <i data-lucide="refresh-cw" class="icon"></i>
+                </button>
               </div>
             </div>
 
-            <div class="table-wrap">
-              <table>
+            <div class="filter-pills" id="lb-filters" role="group" aria-label="Filter by device category">
+              <button class="pill active" data-cat="" type="button">All</button>
+              <button class="pill" data-cat="Desktop" type="button">Desktop</button>
+              <button class="pill" data-cat="Mobile" type="button">Mobile</button>
+              <button class="pill" data-cat="Tablet" type="button">Tablet</button>
+            </div>
+
+            <div class="table-wrap lb-table-wrap">
+              <table class="lb-table">
                 <thead>
                   <tr>
-                    <th>#</th>
-                    <th>Device / Environment</th>
+                    <th>Rank</th>
+                    <th>Device</th>
                     <th>Specs</th>
                     <th>Workers</th>
                     <th>Time</th>
@@ -176,86 +191,123 @@
                   </tr>
                 </thead>
                 <tbody id="lb-tbody">
-                  <tr><td colspan="6" class="empty-state">Loading public leaderboard...</td></tr>
+                  <tr class="empty-row"><td colspan="6" data-label=""><div class="empty-state">Loading leaderboard...</div></td></tr>
                 </tbody>
               </table>
             </div>
+
             <div class="footnote">
-              Hardware values come strictly from standard browser APIs. Exact CPU model and GPU specs are not exposed by browsers.
+              Browser WASM results only. Hardware specs come strictly from standard browser APIs.
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
+          </article>
 
-    <!-- VIEW 2: ORIGINAL DOCKER CLUSTER MODE -->
-    <section class="view" id="view-docker" aria-labelledby="tab-docker">
-      <div class="bento" id="docker-online-ui">
-        <div class="col">
-          <div class="card">
+          <!-- Row 2, Right (4 cols): Throughput Comparison -->
+          <article class="card span-4">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="server" class="icon"></i>
-                Docker Cluster OCR Pipeline
-              </h2>
-              <span class="badge native">Docker Native · FastAPI + Redis + Tesseract</span>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="bar-chart-2" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Throughput Comparison</h2>
+              </div>
+              <span class="chip">pages/sec</span>
             </div>
 
-            <div class="dropzone" id="docker-drop">
-              <input type="file" id="docker-file" accept="application/pdf" aria-label="Choose a PDF for Docker cluster">
-              <button class="btn btn-primary" id="docker-go">
-                <i data-lucide="file-text" class="icon"></i>
-                Read PDF
-              </button>
-              <span class="stage-text" id="docker-msg" role="status">Drop a scanned PDF here to distribute across Docker workers.</span>
+            <div class="bar-list" id="compare-bars">
+              <div class="empty-state">Run a benchmark to compare throughput across devices.</div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: DOCKER CLUSTER MODE -->
+      <section class="view" id="view-docker" role="tabpanel" aria-labelledby="tab-docker">
+        <div class="bento-grid" id="docker-online-ui">
+          <!-- Row 1, Left (7 cols): Upload & Live Job -->
+          <article class="card span-7">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="server" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Upload and Live Job</h2>
+              </div>
+              <span class="chip chip-success">Docker Native</span>
             </div>
 
-            <div class="run-status">
+            <div class="dropzone" id="docker-drop" tabindex="0" role="button" aria-label="Drop a PDF file or browse">
+              <input type="file" id="docker-file" class="sr-only-file" accept="application/pdf">
+              <div class="dropzone-left">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="file-up" class="icon"></i>
+                </span>
+                <div class="dropzone-info">
+                  <span class="dropzone-title" id="dropzone-title">Drop a scanned PDF here</span>
+                  <span class="dropzone-sub" id="docker-msg" aria-live="polite">Distributed across Redis and Tesseract workers.</span>
+                </div>
+              </div>
+
+              <div class="dropzone-actions">
+                <div class="file-selected" id="file-selected" hidden>
+                  <span class="file-name" id="file-name"></span>
+                  <span class="file-size" id="file-size"></span>
+                  <button class="icon-btn" id="btn-remove-file" type="button" aria-label="Remove selected file" data-tooltip="Remove file">
+                    <i data-lucide="x" class="icon"></i>
+                  </button>
+                </div>
+                <button class="btn btn-outline" id="btn-browse-pdf" type="button">
+                  <i data-lucide="folder-open" class="icon"></i>
+                  <span>Browse</span>
+                </button>
+                <button class="btn btn-primary" id="docker-go" type="button" disabled>
+                  <i data-lucide="play" class="icon"></i>
+                  <span>Read PDF</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="status-row">
               <div>
                 <strong id="docker-job-title">No document yet</strong>
-                <div class="stage-text" id="docker-job-sub">Upload a PDF to watch workers process pages in parallel.</div>
+                <div class="stage-text" id="docker-job-sub" aria-live="polite">Select a PDF to process pages in parallel.</div>
               </div>
-              <div class="live-timer mono" id="docker-job-time"></div>
+              <div class="timer-display compact" id="docker-job-time"></div>
             </div>
 
-            <div class="page-matrix docker-matrix" id="docker-pages"></div>
-          </div>
+            <div class="page-matrix docker-matrix" id="docker-pages" aria-label="Docker job page tiles"></div>
+          </article>
 
-          <div class="card card-grow">
+          <!-- Row 1, Right (5 cols): Workers & Queue -->
+          <article class="card span-5">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="boxes" class="icon"></i>
-                Live Docker Workers
-              </h2>
-              <span class="badge mono" id="docker-queued">0 queued</span>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="boxes" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Worker Pool</h2>
+              </div>
+              <span class="chip" id="docker-queued">0 queued</span>
             </div>
-            <div class="worker-strip" id="docker-workers"></div>
-          </div>
-        </div>
 
-        <div class="col">
-          <div class="card">
-            <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="activity" class="icon"></i>
-                Docker Native Scaling (Median per Worker Count)
-              </h2>
-              <span class="badge native" id="docker-bench-doc">Waiting for 1w + multi-worker runs</span>
+            <div class="worker-grid" id="docker-workers">
+              <div class="empty-state">Checking Docker workers...</div>
             </div>
-            <div class="charts-row" id="docker-charts"></div>
-            <div class="table-wrap" id="docker-bench-table" style="max-height: 140px;"></div>
-          </div>
+          </article>
 
-          <div class="card card-grow">
+          <!-- Row 2, Left (7 cols): Recent Jobs -->
+          <article class="card span-7">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="list" class="icon"></i>
-                Recent Cluster Jobs
-              </h2>
-              <span class="badge mono">Ordered text output</span>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="list" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Recent Jobs</h2>
+              </div>
+              <span class="chip">Ordered text output</span>
             </div>
-            <div class="table-wrap">
-              <table>
+
+            <div class="table-wrap lb-table-wrap">
+              <table class="lb-table">
                 <thead>
                   <tr>
                     <th>Document</th>
@@ -266,75 +318,93 @@
                     <th>Text</th>
                   </tr>
                 </thead>
-                <tbody id="docker-jobs"></tbody>
+                <tbody id="docker-jobs">
+                  <tr class="empty-row"><td colspan="6" data-label=""><div class="empty-state">No jobs yet.</div></td></tr>
+                </tbody>
               </table>
             </div>
-          </div>
-        </div>
-      </div>
+          </article>
 
-      <!-- Shown cleanly when hosted on Vercel (no local Docker/Redis backend) -->
-      <div class="bento" id="docker-offline-ui" style="display: none;">
-        <div class="col">
-          <div class="card">
+          <!-- Row 2, Right (5 cols): Scaling Chart -->
+          <article class="card span-5">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="container" class="icon"></i>
-                Docker Cluster Mode (Local Engine)
-              </h2>
-              <span class="badge native">Runs Locally via Docker Compose</span>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="activity" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Scaling Chart</h2>
+              </div>
+              <span class="chip" id="docker-bench-doc">Median scaling</span>
             </div>
-            <div class="notice-box">
-              <p style="margin-top: 0;">
-                The original ClusterScan distributed engine uses <strong>FastAPI</strong>, <strong>PyMuPDF</strong>, <strong>Redis</strong>, and containerized native <strong>Tesseract OCR</strong> workers. It runs locally on your machine rather than on serverless hosting:
-              </p>
-              <p class="mono" style="margin: 10px 0;">
-                <code>docker compose build</code> &rarr; <code>docker compose up -d</code> &rarr; open <code>http://localhost:8000</code>
-              </p>
-              <p style="margin-bottom: 0; color: var(--muted);">
-                Use the <strong>Cross-Device Benchmark</strong> tab to benchmark this device directly in your browser using WebAssembly.
-              </p>
-            </div>
-          </div>
+
+            <div class="charts-stack" id="docker-charts"></div>
+            <div class="table-wrap" id="docker-bench-table"></div>
+          </article>
         </div>
 
-        <div class="col">
-          <div class="card">
+        <!-- Docker Offline Notice (Vercel / serverless) -->
+        <div class="bento-grid" id="docker-offline-ui" hidden>
+          <article class="card span-7">
             <div class="card-head">
-              <h2 class="card-title">
-                <i data-lucide="bar-chart-3" class="icon"></i>
-                Reference Docker Native Benchmark (IEEE Paper)
-              </h2>
-              <span class="badge native">40-page PDF · 8-core laptop · Native Tesseract</span>
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="container" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Docker Cluster Mode</h2>
+              </div>
+              <span class="chip">Local only</span>
+            </div>
+            <p class="notice-copy">
+              The Docker cluster runs FastAPI, PyMuPDF, Redis and native Tesseract containers on your machine. Start it locally with:
+            </p>
+            <p class="notice-copy">
+              <span class="code-pill">docker compose build</span>
+              <span class="code-pill">docker compose up -d</span>
+            </p>
+            <p class="notice-copy">
+              Then open <span class="code-pill">http://localhost:8000</span>. Use the Cross-Device tab to benchmark directly in this browser.
+            </p>
+          </article>
+
+          <article class="card span-5">
+            <div class="card-head">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">
+                  <i data-lucide="bar-chart-3" class="icon-lg"></i>
+                </span>
+                <h2 class="card-title">Reference Docker Results</h2>
+              </div>
+              <span class="chip chip-success">40 pages, 8-core laptop</span>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
                     <th>Workers</th>
-                    <th>Median Time</th>
+                    <th>Median</th>
                     <th>Throughput</th>
                     <th>Speedup</th>
                     <th>Efficiency</th>
-                    <th>Serial Fraction</th>
                   </tr>
                 </thead>
-                <tbody class="mono">
-                  <tr><td>1</td><td>42.84 s</td><td>0.93 p/s</td><td>1.00&times;</td><td>100%</td><td>—</td></tr>
-                  <tr><td>2</td><td>21.92 s</td><td>1.83 p/s</td><td>1.95&times;</td><td>98%</td><td>2.3%</td></tr>
-                  <tr><td>4</td><td>12.46 s</td><td>3.21 p/s</td><td>3.44&times;</td><td>86%</td><td>5.4%</td></tr>
-                  <tr><td>8</td><td>8.59 s</td><td>4.66 p/s</td><td>4.99&times;</td><td>62%</td><td>8.6%</td></tr>
+                <tbody>
+                  <tr><td>1w</td><td>42.84 s</td><td>0.93 p/s</td><td>1.00x</td><td>100%</td></tr>
+                  <tr><td>2w</td><td>21.92 s</td><td>1.83 p/s</td><td>1.95x</td><td>98%</td></tr>
+                  <tr><td>4w</td><td>12.46 s</td><td>3.21 p/s</td><td>3.44x</td><td>86%</td></tr>
+                  <tr><td>8w</td><td>8.59 s</td><td>4.66 p/s</td><td>4.99x</td><td>62%</td></tr>
                 </tbody>
               </table>
             </div>
             <div class="footnote">
-              Docker Native results use native C++ Tesseract on a 40-page PDF and are kept strictly separate from Browser WASM leaderboard results.
+              Native C++ Tesseract results from the IEEE paper, kept separate from Browser WASM runs.
             </div>
-          </div>
+          </article>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
   <script src="/app.js" defer></script>

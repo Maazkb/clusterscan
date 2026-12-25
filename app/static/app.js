@@ -5,24 +5,13 @@
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-  const WORKER_COLORS = [
-    "#1d5fd6",
-    "#d9480f",
-    "#0b7a75",
-    "#7c3aed",
-    "#be185d",
-    "#4d7c0f",
-    "#0369a1",
-    "#b45309",
-  ];
-
   const BROWSER_BENCH = {
     version: "browser-v1",
     env: "browser-wasm",
     docId: "356388c20333",
     pages: 10,
     pdfUrl: "/benchmark-sample.pdf",
-    renderScale: 2.0, // ~144 DPI: crisp for OCR & memory-safe on mobile
+    renderScale: 2.0,
     pdfJsUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
     pdfWorkerUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
     tesseractUrl: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
@@ -36,22 +25,42 @@
     pdfBytesCache: null,
     libsLoaded: false,
     latestResult: null,
+    sessionRunsByWorkers: {}, // { [workers]: total_seconds } for real speedup calculation
     lastSubmittedId: null,
     lbEntries: [],
     lbFilterCategory: "",
     dockerAvailable: false,
     dockerPollTimer: null,
     dockerSeenWorkers: [],
+    selectedPdfFile: null,
   };
 
-  function workerColor(indexOrId) {
+  function workerSlot(indexOrId) {
     if (typeof indexOrId === "number") {
-      return WORKER_COLORS[indexOrId % WORKER_COLORS.length];
+      return (indexOrId % 8) + 1;
     }
     if (!state.dockerSeenWorkers.includes(indexOrId)) {
       state.dockerSeenWorkers.push(indexOrId);
     }
-    return WORKER_COLORS[state.dockerSeenWorkers.indexOf(indexOrId) % WORKER_COLORS.length];
+    return (state.dockerSeenWorkers.indexOf(indexOrId) % 8) + 1;
+  }
+
+  function refreshIcons() {
+    if (window.lucide && typeof window.lucide.createIcons === "function") {
+      window.lucide.createIcons();
+    }
+  }
+
+  function showToast(message, type = "") {
+    const region = $("toast-region");
+    if (!region) return;
+    const toast = document.createElement("div");
+    toast.className = `toast ${type}`.trim();
+    toast.textContent = message;
+    region.appendChild(toast);
+    setTimeout(() => {
+      toast.remove();
+    }, 3400);
   }
 
   /* ======================== HONEST HARDWARE DETECTION ======================== */
@@ -76,9 +85,9 @@
 
   function parseBrowser(ua, brands) {
     if (Array.isArray(brands) && brands.length) {
-      const preferred = brands.find(
-        (b) => !/not.?a.?brand|chromium/i.test(b.brand)
-      ) || brands.find((b) => /chromium/i.test(b.brand));
+      const preferred =
+        brands.find((b) => !/not.?a.?brand|chromium/i.test(b.brand)) ||
+        brands.find((b) => /chromium/i.test(b.brand));
       if (preferred) {
         const cleanName = preferred.brand
           .replace(/^Google\s+/i, "")
@@ -98,7 +107,11 @@
     const isIpad =
       /iPad/i.test(ua) ||
       (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-    if (isIpad || /Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) {
+    if (
+      isIpad ||
+      /Tablet|PlayBook|Silk/i.test(ua) ||
+      (/Android/i.test(ua) && !/Mobile/i.test(ua))
+    ) {
       return "Tablet";
     }
     if (uaDataMobile === true || /Mobi|iPhone|iPod|Android.*Mobile/i.test(ua)) {
@@ -149,7 +162,7 @@
 
   function formatMemory(mem) {
     if (mem === null || mem === undefined) return "Unavailable";
-    if (mem >= 8) return `≥ ${mem} GB (cap)`;
+    if (mem >= 8) return `>= ${mem} GB`;
     return `${mem} GB`;
   }
 
@@ -161,8 +174,8 @@
     $("hw-cores").textContent = hw.logical_cores ? `${hw.logical_cores}` : "Unavailable";
     $("hw-mem").textContent = formatMemory(hw.device_memory_gb);
 
-    const coreText = hw.logical_cores ? `${hw.logical_cores} logical cores` : "Cores n/a";
-    $("top-hw-pill").textContent = `${coreText} · ${hw.device_category} · ${hw.os}`;
+    const coreText = hw.logical_cores ? `${hw.logical_cores} cores` : "Cores n/a";
+    $("top-hw-text").textContent = `${coreText}, ${hw.device_category}, ${hw.os}`;
   }
 
   function setupWorkerPicker(hw) {
@@ -181,7 +194,7 @@
     seg.innerHTML = unique
       .map(
         (n) =>
-          `<button type="button" class="seg-btn ${n === state.selectedWorkers ? "active" : ""}" data-w="${n}">${n}w</button>`
+          `<button type="button" class="seg-btn ${n === state.selectedWorkers ? "active" : ""}" role="radio" aria-checked="${n === state.selectedWorkers}" data-w="${n}">${n}w</button>`
       )
       .join("");
 
@@ -189,9 +202,11 @@
       btn.addEventListener("click", () => {
         if (state.running) return;
         state.selectedWorkers = Number(btn.dataset.w);
-        seg.querySelectorAll(".seg-btn").forEach((b) =>
-          b.classList.toggle("active", Number(b.dataset.w) === state.selectedWorkers)
-        );
+        seg.querySelectorAll(".seg-btn").forEach((b) => {
+          const active = Number(b.dataset.w) === state.selectedWorkers;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-checked", String(active));
+        });
       });
     });
   }
@@ -205,7 +220,7 @@
       const tile = document.createElement("div");
       tile.className = "tile";
       tile.id = `btile-${i}`;
-      tile.innerHTML = `<span>${i}</span><span class="tile-sub">wait</span>`;
+      tile.innerHTML = `<span class="tile-num">${i}</span><span class="tile-meta">Wait</span>`;
       tile.title = `Page ${i}: waiting`;
       box.appendChild(tile);
     }
@@ -214,30 +229,55 @@
   function setBrowserTile(pageNum, status, workerIdx, sec) {
     const tile = $(`btile-${pageNum}`);
     if (!tile) return;
+    const slot = workerSlot(workerIdx);
     if (status === "busy") {
-      const col = workerColor(workerIdx);
-      tile.className = "tile busy";
-      tile.style.borderColor = col;
-      tile.style.background = "#ffffff";
-      tile.style.color = "#13181e";
-      tile.innerHTML = `<span>${pageNum}</span><span class="tile-sub">W${workerIdx + 1}</span>`;
-      tile.title = `Page ${pageNum}: reading on Web Worker ${workerIdx + 1}`;
+      tile.className = `tile busy w-${slot}`;
+      tile.innerHTML = `<span class="tile-num">${pageNum}</span><span class="tile-meta">W${slot}</span>`;
+      tile.title = `Page ${pageNum}: reading on Worker ${slot}`;
     } else if (status === "done") {
-      const col = workerColor(workerIdx);
-      tile.className = "tile done";
-      tile.style.borderColor = col;
-      tile.style.background = col;
-      tile.style.color = "#ffffff";
-      tile.innerHTML = `<span>${pageNum}</span><span class="tile-sub">${sec.toFixed(1)}s</span>`;
-      tile.title = `Page ${pageNum}: completed by Web Worker ${workerIdx + 1} in ${sec.toFixed(2)}s`;
+      tile.className = `tile done w-${slot}`;
+      tile.innerHTML = `<span class="tile-num">${pageNum}</span><span class="tile-meta">W${slot}</span><span class="tile-meta">${sec.toFixed(1)}s</span>`;
+      tile.title = `Page ${pageNum}: done by Worker ${slot} in ${sec.toFixed(2)}s`;
     } else if (status === "failed") {
       tile.className = "tile failed";
-      tile.style.borderColor = "";
-      tile.style.background = "";
-      tile.style.color = "";
-      tile.innerHTML = `<span>${pageNum}</span><span class="tile-sub">err</span>`;
+      tile.innerHTML = `<span class="tile-num">${pageNum}</span><span class="tile-meta">Err</span>`;
       tile.title = `Page ${pageNum}: OCR failed`;
     }
+  }
+
+  function setProgress(pct) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    $("bench-progress").style.width = `${clamped}%`;
+    $("bench-pct").textContent = `${clamped}%`;
+    $("bench-progress-track").setAttribute("aria-valuenow", String(clamped));
+  }
+
+  function updateSpeedupBanner() {
+    const banner = $("speedup-banner");
+    const base1w = state.sessionRunsByWorkers[1];
+    const multiKeys = Object.keys(state.sessionRunsByWorkers)
+      .map(Number)
+      .filter((w) => w > 1)
+      .sort((a, b) => b - a);
+
+    if (!base1w || !multiKeys.length) {
+      banner.hidden = true;
+      return;
+    }
+
+    const activeMulti =
+      state.latestResult && state.latestResult.workers > 1
+        ? state.latestResult.workers
+        : multiKeys[0];
+    const multiSec = state.sessionRunsByWorkers[activeMulti];
+    if (!multiSec) {
+      banner.hidden = true;
+      return;
+    }
+    const speedup = base1w / multiSec;
+    $("speedup-label").textContent = `Measured speedup (${activeMulti}w vs 1w)`;
+    $("speedup-val").textContent = `${speedup.toFixed(2)}x`;
+    banner.hidden = false;
   }
 
   /* ======================== DYNAMIC LIBRARY LOADER ======================== */
@@ -266,7 +306,6 @@
     if (!window.pdfjsLib || !window.Tesseract) {
       throw new Error("OCR libraries failed to initialize.");
     }
-    // Cross-origin safe Blob worker for PDF.js
     const workerBlob = new Blob(
       [`importScripts("${BROWSER_BENCH.pdfWorkerUrl}");`],
       { type: "application/javascript" }
@@ -282,12 +321,16 @@
     state.running = true;
     const workerCount = state.selectedWorkers;
 
-    $("btn-run-bench").disabled = true;
+    const runBtn = $("btn-run-bench");
+    runBtn.disabled = true;
+    runBtn.innerHTML = `<i data-lucide="loader-2" class="icon spin"></i><span id="btn-run-label">Loading...</span>`;
+    refreshIcons();
+
     $("btn-submit-lb").disabled = true;
     $("worker-seg").querySelectorAll(".seg-btn").forEach((b) => (b.disabled = true));
     $("submit-msg").className = "submit-msg";
-    $("submit-msg").textContent = "Benchmark in progress...";
-    $("bench-progress").style.width = "0%";
+    $("submit-msg").textContent = "Benchmark running...";
+    setProgress(0);
     $("bench-timer").textContent = "0.00 s";
     initBrowserMatrix();
 
@@ -295,7 +338,7 @@
     let timerHandle = null;
 
     try {
-      $("bench-stage").textContent = "Preloading PDF.js, Tesseract.js WASM & standard 10-page PDF (not timed)...";
+      $("bench-stage").textContent = "Loading PDF.js, Tesseract.js and 10-page PDF (not timed)...";
       await ensureBrowserLibs();
 
       if (!state.pdfBytesCache) {
@@ -304,25 +347,25 @@
         state.pdfBytesCache = await res.arrayBuffer();
       }
 
-      $("bench-stage").textContent = `Initializing ${workerCount} Tesseract Web Worker${workerCount > 1 ? "s" : ""} (not timed)...`;
+      $("bench-stage").textContent = `Starting ${workerCount} Web Worker${workerCount > 1 ? "s" : ""} (not timed)...`;
       workers = await Promise.all(
         Array.from({ length: workerCount }, () =>
           window.Tesseract.createWorker("eng", 1, { logger: () => {} })
         )
       );
 
-      // Copy buffer because PDF.js transfers/detaches ArrayBuffer to its worker
       const pdfDoc = await window.pdfjsLib.getDocument({
         data: state.pdfBytesCache.slice(0),
       }).promise;
       const totalPages = pdfDoc.numPages;
 
-      // Start genuine execution timer AFTER downloads & worker initialization
-      $("bench-stage").textContent = `Running OCR on ${totalPages} pages with ${workerCount} Web Worker${workerCount > 1 ? "s" : ""}...`;
+      $("bench-stage").textContent = `Reading ${totalPages} pages with ${workerCount} Web Worker${workerCount > 1 ? "s" : ""}...`;
+      $("btn-run-label").textContent = `Running 0/${totalPages}`;
+
       const benchStart = performance.now();
       timerHandle = setInterval(() => {
         $("bench-timer").textContent = `${((performance.now() - benchStart) / 1000).toFixed(2)} s`;
-      }, 80);
+      }, 60);
 
       const queue = [];
       let producerDone = false;
@@ -338,7 +381,6 @@
       let completed = 0;
       let markersVerified = 0;
 
-      // Producer: render pages sequentially via PDF.js and enqueue blobs immediately
       const producer = (async () => {
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d", { willReadFrequently: false });
@@ -349,9 +391,7 @@
           canvas.width = Math.ceil(viewport.width);
           canvas.height = Math.ceil(viewport.height);
           await page.render({ canvasContext: ctx, viewport }).promise;
-          const blob = await new Promise((resolve) =>
-            canvas.toBlob(resolve, "image/png")
-          );
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
           renderSeconds += (performance.now() - t0) / 1000;
           queue.push({ pageNum, blob });
           notifyWorkers();
@@ -360,7 +400,6 @@
         notifyWorkers();
       })();
 
-      // Consumers: idle Web Workers dynamically pull rendered pages
       const consumers = workers.map((worker, wIdx) =>
         (async () => {
           while (true) {
@@ -387,7 +426,9 @@
               setBrowserTile(item.pageNum, "failed", wIdx, 0);
             }
             completed += 1;
-            $("bench-progress").style.width = `${Math.round((completed / totalPages) * 100)}%`;
+            setProgress((completed / totalPages) * 100);
+            const lbl = $("btn-run-label");
+            if (lbl) lbl.textContent = `Running ${completed}/${totalPages}`;
           }
         })()
       );
@@ -414,32 +455,43 @@
         ...state.hw,
       };
 
+      if (markersVerified >= 8) {
+        state.sessionRunsByWorkers[workerCount] = totalSeconds;
+      }
+
       $("bench-timer").textContent = `${totalSeconds.toFixed(2)} s`;
-      $("bench-stage").textContent = `Completed ${totalPages} pages on ${workerCount} Web Worker${workerCount > 1 ? "s" : ""}.`;
+      $("bench-stage").textContent = `Done. ${totalPages} pages read on ${workerCount} Web Worker${workerCount > 1 ? "s" : ""}.`;
       $("res-total").textContent = `${totalSeconds.toFixed(2)} s`;
       $("res-pps").textContent = `${throughput.toFixed(2)} p/s`;
       $("res-split").textContent = `${renderSeconds.toFixed(1)}s / ${ocrSeconds.toFixed(1)}s`;
       $("res-markers").textContent = `${markersVerified}/${totalPages}`;
 
+      updateSpeedupBanner();
+
       $("btn-submit-lb").disabled = markersVerified < 8;
       if (markersVerified >= 8) {
         $("submit-msg").className = "submit-msg ok";
-        $("submit-msg").textContent = "Run verified. Add an optional device label and click Submit Result.";
+        $("submit-msg").textContent = "Verified. Add an optional label and submit.";
+        showToast(`Benchmark finished in ${totalSeconds.toFixed(2)} s`, "success");
       } else {
         $("submit-msg").className = "submit-msg err";
-        $("submit-msg").textContent = `OCR integrity below threshold (${markersVerified}/${totalPages} markers). Please re-run.`;
+        $("submit-msg").textContent = `OCR check failed (${markersVerified}/${totalPages}). Run again.`;
+        showToast("OCR integrity check failed", "error");
       }
 
       renderComparisonBars();
     } catch (err) {
-      $("bench-stage").textContent = `Benchmark error: ${err.message}`;
+      $("bench-stage").textContent = `Error: ${err.message}`;
       $("submit-msg").className = "submit-msg err";
       $("submit-msg").textContent = err.message;
+      showToast(err.message, "error");
     } finally {
       if (timerHandle) clearInterval(timerHandle);
       await Promise.all(workers.map((w) => w.terminate().catch(() => {})));
       state.running = false;
-      $("btn-run-bench").disabled = false;
+      runBtn.disabled = false;
+      runBtn.innerHTML = `<i data-lucide="play" class="icon"></i><span id="btn-run-label">Run Benchmark</span>`;
+      refreshIcons();
       $("worker-seg").querySelectorAll(".seg-btn").forEach((b) => (b.disabled = false));
     }
   }
@@ -458,57 +510,56 @@
       const count = data.summary ? data.summary.count : state.lbEntries.length;
       const fastest =
         data.summary && data.summary.fastest_seconds != null
-          ? ` · best ${data.summary.fastest_seconds.toFixed(2)}s`
+          ? `, best ${data.summary.fastest_seconds.toFixed(2)}s`
           : "";
       $("lb-summary-badge").textContent = `${count} run${count === 1 ? "" : "s"}${fastest}`;
       renderComparisonBars();
       renderLeaderboardTable();
     } catch {
       $("lb-summary-badge").textContent = "Offline";
-      $("lb-tbody").innerHTML =
-        `<tr><td colspan="6" class="empty-state">Could not reach /api/leaderboard.</td></tr>`;
+      $("lb-tbody").innerHTML = `<tr class="empty-row"><td colspan="6" data-label=""><div class="empty-state">Leaderboard unavailable.</div></td></tr>`;
     }
   }
 
   function displayDeviceName(entry) {
     if (entry.device_label) return entry.device_label;
-    return `${entry.os} · ${entry.browser}`;
+    return `${entry.os}, ${entry.browser}`;
   }
 
   function renderComparisonBars() {
     const box = $("compare-bars");
-    const rows = state.lbEntries.slice(0, 5).map((e) => ({
+    const rows = state.lbEntries.slice(0, 6).map((e) => ({
       name: displayDeviceName(e),
       pps: e.throughput_pps,
-      sec: e.total_seconds,
-      self: e.id && e.id === state.lastSubmittedId,
+      self: Boolean(e.id && e.id === state.lastSubmittedId),
     }));
 
     if (state.latestResult && !rows.some((r) => r.self)) {
-      const label = $("device-label").value.trim() || "Your latest run";
+      const label = $("device-label").value.trim() || "This run";
       rows.push({
-        name: `${label} (this run)`,
+        name: label,
         pps: state.latestResult.throughput_pps,
-        sec: state.latestResult.total_seconds,
         self: true,
       });
     }
 
     if (!rows.length) {
-      box.innerHTML = `<div class="empty-state">Run the benchmark or submit a device to see live comparisons.</div>`;
+      box.innerHTML = `<div class="empty-state">Run a benchmark to compare throughput across devices.</div>`;
       return;
     }
 
     rows.sort((a, b) => b.pps - a.pps);
     const maxPps = Math.max(0.01, ...rows.map((r) => r.pps));
     box.innerHTML = rows
-      .slice(0, 6)
+      .slice(0, 7)
       .map((r) => {
-        const pct = Math.max(4, Math.round((r.pps / maxPps) * 100));
-        return `<div class="bar-row">
-          <div class="bar-name ${r.self ? "self" : ""}" title="${esc(r.name)}">${esc(r.name)}</div>
+        const pct = Math.max(6, Math.round((r.pps / maxPps) * 100));
+        return `<div class="bar-item">
+          <div class="bar-meta">
+            <span class="bar-name ${r.self ? "self" : ""}" title="${esc(r.name)}">${esc(r.name)}</span>
+            <span class="bar-val">${r.pps.toFixed(2)} p/s</span>
+          </div>
           <div class="bar-track"><div class="bar-fill ${r.self ? "self" : ""}" style="width:${pct}%"></div></div>
-          <div class="bar-val mono">${r.pps.toFixed(2)} p/s</div>
         </div>`;
       })
       .join("");
@@ -517,7 +568,7 @@
   function renderLeaderboardTable() {
     const tbody = $("lb-tbody");
     if (!state.lbEntries.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No submissions yet for this filter. Be the first to run &amp; submit!</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="6" data-label=""><div class="empty-state">No submissions yet for this filter.</div></td></tr>`;
       return;
     }
     tbody.innerHTML = state.lbEntries
@@ -525,18 +576,22 @@
         const isSelf = e.id === state.lastSubmittedId;
         const specs = [
           e.logical_cores ? `${e.logical_cores}c` : "?c",
-          e.device_memory_gb ? (e.device_memory_gb >= 8 ? `≥${e.device_memory_gb}GB` : `${e.device_memory_gb}GB`) : "mem n/a",
-        ].join(" · ");
+          e.device_memory_gb
+            ? e.device_memory_gb >= 8
+              ? `>=${e.device_memory_gb}GB`
+              : `${e.device_memory_gb}GB`
+            : "mem n/a",
+        ].join(", ");
         const sub = e.device_label
-          ? `${e.device_category} · ${e.os} · ${e.browser}`
-          : `${e.device_category} · ${e.architecture}`;
+          ? `${e.device_category}, ${e.os}, ${e.browser}`
+          : `${e.device_category}, ${e.architecture}`;
         return `<tr class="${isSelf ? "highlight-row" : ""}">
-          <td class="mono">${i + 1}</td>
-          <td><strong>${esc(displayDeviceName(e))}</strong><span class="sub-cell">${esc(sub)}</span></td>
-          <td class="mono">${esc(specs)}</td>
-          <td class="mono">${e.workers}w</td>
-          <td class="mono">${e.total_seconds.toFixed(2)} s</td>
-          <td class="mono"><strong>${e.throughput_pps.toFixed(2)} p/s</strong></td>
+          <td data-label="Rank"><span class="rank-pill ${i === 0 ? "top" : ""}">${i + 1}</span></td>
+          <td data-label="Device"><div><strong>${esc(displayDeviceName(e))}</strong><span class="sub-cell">${esc(sub)}</span></div></td>
+          <td data-label="Specs">${esc(specs)}</td>
+          <td data-label="Workers">${e.workers}w</td>
+          <td data-label="Time">${e.total_seconds.toFixed(2)} s</td>
+          <td data-label="Throughput"><strong>${e.throughput_pps.toFixed(2)} p/s</strong></td>
         </tr>`;
       })
       .join("");
@@ -546,7 +601,7 @@
     if (!state.latestResult) return;
     $("btn-submit-lb").disabled = true;
     $("submit-msg").className = "submit-msg";
-    $("submit-msg").textContent = "Submitting to public leaderboard...";
+    $("submit-msg").textContent = "Submitting...";
 
     const payload = {
       ...state.latestResult,
@@ -561,20 +616,44 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail || `Submission failed (HTTP ${res.status})`);
+        throw new Error(data.detail || `Submit failed (HTTP ${res.status})`);
       }
       state.lastSubmittedId = data.entry ? data.entry.id : null;
       $("submit-msg").className = "submit-msg ok";
-      $("submit-msg").textContent = "Published to public leaderboard!";
+      $("submit-msg").textContent = "Published to public leaderboard.";
+      showToast("Result published to leaderboard", "success");
       await loadLeaderboard();
     } catch (err) {
       $("submit-msg").className = "submit-msg err";
       $("submit-msg").textContent = err.message;
+      showToast(err.message, "error");
       $("btn-submit-lb").disabled = false;
     }
   }
 
   /* ======================== DOCKER CLUSTER MODE ======================== */
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function setSelectedPdf(file) {
+    state.selectedPdfFile = file || null;
+    if (file) {
+      $("file-name").textContent = file.name;
+      $("file-size").textContent = formatBytes(file.size);
+      $("file-selected").hidden = false;
+      $("dropzone-title").textContent = "PDF ready to process";
+      $("docker-go").disabled = false;
+    } else {
+      $("docker-file").value = "";
+      $("file-selected").hidden = true;
+      $("dropzone-title").textContent = "Drop a scanned PDF here";
+      $("docker-go").disabled = true;
+    }
+  }
 
   async function probeDocker() {
     try {
@@ -584,22 +663,23 @@
       if (!Array.isArray(data.workers)) throw new Error("unexpected payload");
       state.dockerAvailable = true;
       $("docker-dot").classList.add("online");
-      $("docker-online-ui").style.display = "grid";
-      $("docker-offline-ui").style.display = "none";
+      $("docker-online-ui").hidden = false;
+      $("docker-offline-ui").hidden = true;
       renderDockerStatus(data);
     } catch {
       state.dockerAvailable = false;
       $("docker-dot").classList.remove("online");
-      $("docker-online-ui").style.display = "none";
-      $("docker-offline-ui").style.display = "grid";
+      $("docker-online-ui").hidden = true;
+      $("docker-offline-ui").hidden = false;
     }
   }
 
   async function dockerUpload(file) {
     if (!file) {
-      $("docker-msg").textContent = "Choose a PDF first.";
+      $("docker-msg").textContent = "Select a PDF file first.";
       return;
     }
+    $("docker-go").disabled = true;
     $("docker-msg").textContent = `Uploading ${file.name}...`;
     try {
       const res = await fetch(`/api/jobs?name=${encodeURIComponent(file.name)}`, {
@@ -607,13 +687,20 @@
         body: file,
       });
       if (res.ok) {
-        $("docker-msg").textContent = `Processing ${file.name} on Docker workers...`;
+        $("docker-msg").textContent = `Processing ${file.name} on Docker workers.`;
+        showToast(`Uploaded ${file.name}`, "success");
+        setSelectedPdf(null);
       } else {
         const err = await res.json().catch(() => ({}));
-        $("docker-msg").textContent = err.detail || `Upload failed (${res.status})`;
+        const msg = err.detail || `Upload failed (${res.status})`;
+        $("docker-msg").textContent = msg;
+        showToast(msg, "error");
+        $("docker-go").disabled = false;
       }
     } catch {
       $("docker-msg").textContent = "Coordinator unreachable.";
+      showToast("Coordinator unreachable", "error");
+      $("docker-go").disabled = false;
     }
   }
 
@@ -636,26 +723,26 @@
       const el = box.children[n - 1];
       const p = done.get(n);
       let cls = "tile";
-      let style = "";
+      let html = `<span class="tile-num">${n}</span><span class="tile-meta">Wait</span>`;
       let tip = `Page ${n}: waiting`;
       if (p && p.error) {
-        cls += " failed";
+        cls = "tile failed";
+        html = `<span class="tile-num">${n}</span><span class="tile-meta">Err</span>`;
         tip = `Page ${n}: failed`;
       } else if (p) {
-        const c = workerColor(p.worker);
-        cls += " done";
-        style = `background:${c};border-color:${c}`;
-        tip = `Page ${n}: read by ${p.worker} in ${p.seconds}s`;
+        const slot = workerSlot(p.worker);
+        cls = `tile done w-${slot}`;
+        html = `<span class="tile-num">${n}</span><span class="tile-meta">W${slot}</span>`;
+        tip = `Page ${n}: Worker ${slot} (${p.worker}) in ${p.seconds}s`;
       } else if (busy.has(n)) {
-        const c = workerColor(busy.get(n));
-        cls += " busy";
-        style = `border-color:${c}`;
-        tip = `Page ${n}: reading on ${busy.get(n)}`;
+        const slot = workerSlot(busy.get(n));
+        cls = `tile busy w-${slot}`;
+        html = `<span class="tile-num">${n}</span><span class="tile-meta">W${slot}</span>`;
+        tip = `Page ${n}: reading on Worker ${slot}`;
       }
       if (el.className !== cls) el.className = cls;
-      if (el.getAttribute("style") !== style) el.setAttribute("style", style);
+      if (el.innerHTML !== html) el.innerHTML = html;
       el.title = tip;
-      el.textContent = n;
     }
 
     $("docker-job-title").textContent = job.name;
@@ -665,10 +752,30 @@
         : `${job.done} of ${job.total} pages read` +
           (job.requeued ? `, ${job.requeued} recovered` : "");
     $("docker-job-time").textContent = `${job.seconds.toFixed(1)} s`;
+    if (
+      job.status === "done" &&
+      $("docker-msg").textContent === `Processing ${job.name} on Docker workers.`
+    ) {
+      $("docker-msg").textContent = "Done. Drop another PDF here.";
+    }
+  }
+
+  function emptyChartSvg() {
+    const W = 400, H = 160, L = 36, R = 16, B = 24, T = 18;
+    let out = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+    for (let i = 0; i <= 3; i++) {
+      const y = T + ((H - B - T) * i) / 3;
+      out += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3"/>`;
+    }
+    out += `<line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" stroke="var(--border-strong)"/>`;
+    out += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--border-strong)"/>`;
+    out += `<text x="${L}" y="${H - 6}">1w</text><text x="${W / 2}" y="${H - 6}">4w</text><text x="${W - R - 18}" y="${H - 6}">8w</text>`;
+    out += `</svg>`;
+    return `<div class="chart-box">${out}<p class="chart-empty-msg">Run the same PDF with 1 worker, then more workers, to plot scaling.</p></div>`;
   }
 
   function linearChartSvg(title, ns, series) {
-    const W = 360, H = 175, L = 36, R = 14, B = 24, T = 24;
+    const W = 400, H = 170, L = 38, R = 16, B = 26, T = 26;
     const minN = Math.min(...ns);
     const maxN = Math.max(...ns);
     const maxY = Math.max(1, ...series.flatMap((s) => s.values)) * 1.12;
@@ -676,24 +783,24 @@
       maxN === minN ? L : L + ((n - minN) / (maxN - minN)) * (W - L - R);
     const y = (v) => H - B - (v / maxY) * (H - B - T);
 
-    let out = `<svg viewBox="0 0 ${W} ${H}"><text x="0" y="13" style="font-weight:600;fill:#13181e">${title}</text>`;
+    let out = `<svg viewBox="0 0 ${W} ${H}"><text x="0" y="14" style="font-weight:700;fill:var(--ink)">${title}</text>`;
     for (let i = 0; i <= 4; i++) {
       const v = (maxY * i) / 4;
-      out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e1d6"/>`;
+      out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)"/>`;
       out += `<text x="2" y="${y(v) + 4}">${v.toFixed(1)}</text>`;
     }
     ns.forEach((n) => {
-      out += `<text x="${x(n) - 7}" y="${H - 6}">${n}w</text>`;
+      out += `<text x="${x(n) - 8}" y="${H - 6}">${n}w</text>`;
     });
     series.forEach((s, k) => {
       const pts = s.values.map((v, i) => `${x(ns[i]).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-      out += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${pts}"/>`;
+      out += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" ${s.dash ? 'stroke-dasharray="4 4"' : ""} points="${pts}"/>`;
       s.values.forEach((v, i) => {
-        out += `<circle cx="${x(ns[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.2" fill="${s.color}"/>`;
+        out += `<circle cx="${x(ns[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5" fill="${s.color}"/>`;
       });
-      out += `<text x="${105 + 82 * k}" y="13" style="fill:${s.color}">${s.name}</text>`;
+      out += `<text x="${112 + 86 * k}" y="14" style="fill:${s.color};font-weight:600">${s.name}</text>`;
     });
-    return out + "</svg>";
+    return `<div class="chart-box">${out}</svg></div>`;
   }
 
   function median(arr) {
@@ -715,10 +822,9 @@
       });
     const ns = Object.keys(byWorkers).map(Number).sort((a, b) => a - b);
     if (ns.length < 2) {
-      $("docker-bench-doc").textContent = "Run same PDF with 1w + multi-worker";
-      $("docker-charts").innerHTML = "";
-      $("docker-bench-table").innerHTML =
-        `<div class="empty-state">Upload the same PDF with 1 worker, then more workers, to compare Docker Native scaling.</div>`;
+      $("docker-bench-doc").textContent = "Needs 1w + multi-worker";
+      $("docker-charts").innerHTML = emptyChartSvg();
+      $("docker-bench-table").innerHTML = "";
       return;
     }
 
@@ -730,23 +836,19 @@
       .filter((v) => v !== null);
     const f = Math.min(1, Math.max(0, fs.reduce((a, b) => a + b, 0) / fs.length));
 
-    $("docker-bench-doc").textContent = `${base.name} · f=${(f * 100).toFixed(1)}%`;
-    $("docker-charts").innerHTML =
-      linearChartSvg("Speedup", ns, [
-        { name: "Measured", color: "#1d5fd6", values: S },
-        { name: "Amdahl", color: "#d9480f", values: ns.map((n) => 1 / (f + (1 - f) / n)) },
-        { name: "Ideal", color: "#8a94a0", values: ns },
-      ]) +
-      linearChartSvg("Efficiency", ns, [
-        { name: "S / N", color: "#0b7a75", values: ns.map((n, i) => S[i] / n) },
-      ]);
+    $("docker-bench-doc").textContent = `${base.name}, f=${(f * 100).toFixed(1)}%`;
+    $("docker-charts").innerHTML = linearChartSvg("Speedup", ns, [
+      { name: "Measured", color: "var(--accent)", values: S },
+      { name: "Amdahl", color: "var(--ink)", values: ns.map((n) => 1 / (f + (1 - f) / n)), dash: true },
+      { name: "Ideal", color: "var(--text-3)", values: ns, dash: true },
+    ]);
 
     $("docker-bench-table").innerHTML =
-      `<table><thead><tr><th>Workers</th><th>Median</th><th>Throughput</th><th>Speedup</th><th>Efficiency</th></tr></thead><tbody class="mono">` +
+      `<table><thead><tr><th>Workers</th><th>Median</th><th>Throughput</th><th>Speedup</th><th>Efficiency</th></tr></thead><tbody>` +
       ns
         .map(
           (n, i) =>
-            `<tr><td>${n}w</td><td>${med[n].toFixed(2)} s</td><td>${(base.total / med[n]).toFixed(2)} p/s</td><td>${S[i].toFixed(2)}&times;</td><td>${(
+            `<tr><td>${n}w</td><td>${med[n].toFixed(2)} s</td><td>${(base.total / med[n]).toFixed(2)} p/s</td><td>${S[i].toFixed(2)}x</td><td>${(
               (S[i] / n) *
               100
             ).toFixed(0)}%</td></tr>`
@@ -756,19 +858,26 @@
   }
 
   async function renderDockerStatus(s) {
-    s.workers.forEach((w) => workerColor(w.id));
+    s.workers.forEach((w) => workerSlot(w.id));
     $("docker-queued").textContent = `${s.queued} queued`;
     $("docker-workers").innerHTML =
       s.workers
         .map((w) => {
+          const slot = workerSlot(w.id);
           const st = !w.alive
             ? "Stopped"
             : w.state === "busy"
             ? `Page ${esc(w.page)}`
             : "Idle";
-          return `<div class="w-card ${w.alive ? "" : "dead"}" style="border-left-color:${workerColor(w.id)}">
-            <div class="w-id mono">${esc(w.id)}</div>
-            <div>${st} · <span class="mono">${w.pages_done || 0}p</span></div>
+          return `<div class="w-card ${w.alive ? "" : "dead"} w-${slot}">
+            <div class="w-card-head">
+              <span class="w-badge">W${slot}</span>
+              <span class="w-id mono-id" title="${esc(w.id)}">${esc(w.id)}</span>
+            </div>
+            <div class="w-meta">
+              <span>${st}</span>
+              <span>${w.pages_done || 0} pages</span>
+            </div>
           </div>`;
         })
         .join("") || `<div class="empty-state">No Docker workers connected.</div>`;
@@ -788,15 +897,15 @@
         .map(
           (j) =>
             `<tr>
-              <td>${esc(j.name)}</td>
-              <td class="mono">${j.done}/${j.total}${j.status === "failed" ? " err" : ""}</td>
-              <td class="mono">${j.workers}w</td>
-              <td class="mono">${j.seconds.toFixed(2)} s</td>
-              <td class="mono">${j.requeued}</td>
-              <td>${j.status === "done" ? `<a href="/api/jobs/${j.id}/text" target="_blank">Open</a>` : ""}</td>
+              <td data-label="Document"><strong>${esc(j.name)}</strong></td>
+              <td data-label="Pages">${j.done}/${j.total}${j.status === "failed" ? " err" : ""}</td>
+              <td data-label="Workers">${j.workers}w</td>
+              <td data-label="Time">${j.seconds.toFixed(2)} s</td>
+              <td data-label="Re-queued">${j.requeued}</td>
+              <td data-label="Text">${j.status === "done" ? `<a href="/api/jobs/${j.id}/text" target="_blank" rel="noopener">Open</a>` : ""}</td>
             </tr>`
         )
-        .join("") || `<tr><td colspan="6" class="empty-state">No jobs yet.</td></tr>`;
+        .join("") || `<tr class="empty-row"><td colspan="6" data-label=""><div class="empty-state">No jobs yet.</div></td></tr>`;
 
     renderDockerBenchmarks(s.jobs);
   }
@@ -809,12 +918,12 @@
         return;
       }
       await probeDocker();
-      state.dockerPollTimer = setTimeout(tick, 750);
+      state.dockerPollTimer = setTimeout(tick, 800);
     };
     tick();
   }
 
-  /* ======================== MODE SWITCHING & INIT ======================== */
+  /* ======================== MODE SWITCHING & EVENTS ======================== */
 
   function switchMode(mode) {
     state.mode = mode;
@@ -837,17 +946,59 @@
     $("tab-docker").addEventListener("click", () => switchMode("docker"));
     $("btn-run-bench").addEventListener("click", runBrowserBenchmark);
     $("btn-submit-lb").addEventListener("click", submitLeaderboard);
+    $("btn-refresh-lb").addEventListener("click", () => {
+      loadLeaderboard();
+      showToast("Leaderboard refreshed");
+    });
 
     $("lb-filters").querySelectorAll(".pill").forEach((pill) => {
       pill.addEventListener("click", () => {
         state.lbFilterCategory = pill.dataset.cat || "";
-        $("lb-filters").querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p === pill));
+        $("lb-filters")
+          .querySelectorAll(".pill")
+          .forEach((p) => p.classList.toggle("active", p === pill));
         loadLeaderboard();
       });
     });
 
-    $("docker-go").addEventListener("click", () => dockerUpload($("docker-file").files[0]));
+    // Custom accessible drag-and-drop file input
+    const fileInput = $("docker-file");
     const drop = $("docker-drop");
+
+    $("btn-browse-pdf").addEventListener("click", (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    $("btn-remove-file").addEventListener("click", (e) => {
+      e.stopPropagation();
+      setSelectedPdf(null);
+    });
+
+    $("docker-go").addEventListener("click", (e) => {
+      e.stopPropagation();
+      dockerUpload(state.selectedPdfFile);
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) {
+        setSelectedPdf(fileInput.files[0]);
+      }
+    });
+
+    drop.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      fileInput.click();
+    });
+
+    drop.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        if (e.target.closest("button")) return;
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
     drop.addEventListener("dragover", (e) => {
       e.preventDefault();
       drop.classList.add("over");
@@ -856,14 +1007,19 @@
     drop.addEventListener("drop", (e) => {
       e.preventDefault();
       drop.classList.remove("over");
-      dockerUpload(e.dataTransfer.files[0]);
+      const dropped = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (dropped) {
+        if (dropped.type && dropped.type !== "application/pdf" && !dropped.name.toLowerCase().endsWith(".pdf")) {
+          showToast("Please select a PDF file", "error");
+          return;
+        }
+        setSelectedPdf(dropped);
+      }
     });
   }
 
   async function init() {
-    if (window.lucide && typeof window.lucide.createIcons === "function") {
-      window.lucide.createIcons();
-    }
+    refreshIcons();
     initBrowserMatrix();
     bindEvents();
     await detectHardware();
