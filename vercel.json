@@ -1,0 +1,11 @@
+{
+  "outputDirectory": "app/static",
+  "headers": [
+    {
+      "source": "/benchmark-sample.pdf",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
+    }
+  ]
+}
